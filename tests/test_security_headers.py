@@ -58,14 +58,16 @@ def test_template_tanpa_inline_dan_aset_luar(path):
     source = (TEMPLATES / path).read_text(encoding="utf-8")
     # Buang blok/komentar Jinja ({% ... %}, {# ... #}) supaya variabel Jinja bernama "style" tidak ikut terdeteksi
     source = re.sub(r"\{%.*?%\}|\{#.*?#\}", "", source, flags=re.S)
-    assert not re.search(r"\sstyle\s*=", source), "atribut style= inline"
-    assert not re.search(r"<style[\s>]", source), "tag <style> inline"
-    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", source), "<script> inline tanpa src"
-    assert not re.search(r"\son[a-z]+\s*=", source), "event handler inline (onclick=, dll.)"
-    assert "javascript:" not in source
-    assert "<iframe" not in source
+    # HTML tidak peka huruf besar/kecil (<SCRIPT>, onClick=, JavaScript:) -> semua pola pakai IGNORECASE
+    flags = re.IGNORECASE
+    assert not re.search(r"\sstyle\s*=", source, flags), "atribut style= inline"
+    assert not re.search(r"<style[\s>]", source, flags), "tag <style> inline"
+    assert not re.search(r"<script(?![^>]*\bsrc\s*=)[^>]*>", source, flags), "<script> inline tanpa src"
+    assert not re.search(r"\son[a-z]+\s*=", source, flags), "event handler inline (onclick=, dll.)"
+    assert not re.search(r"javascript:", source, flags), "URL javascript:"
+    assert not re.search(r"<iframe", source, flags), "<iframe>"
     for host in ("cdn.tailwindcss.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr", "unpkg.com"):
-        assert host not in source, f"aset luar {host}"
+        assert host not in source.lower(), f"aset luar {host}"
 
 
 @pytest.mark.parametrize("path", ["/", "/produk", "/produk?q=zzz-tidak-ada", "/login", "/register"])
