@@ -233,3 +233,5 @@ static/img/*
 !static/img/hero.jpg
 !static/img/banner/
 logs/
+# Tailwind standalone CLI (binary, unduh sendiri; lihat CLAUDE.md)
+bin/

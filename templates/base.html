@@ -4,23 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Belanja{% endblock %} · Pururuna</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: { extend: {
-        colors: { ink: { DEFAULT: '#1D2128', muda: '#353B46' } },
-        fontFamily: {
-          display: ['"Barlow Condensed"', 'Arial Narrow', 'sans-serif'],
-          sans: ['Barlow', 'Arial', 'sans-serif'],
-        },
-      } }
-    }
-  </script>
+  {# Semua aset dari /static sendiri (CSP: default-src 'self'). CSS hasil build Tailwind CLI, lihat CLAUDE.md #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script src="{{ url_for('static', filename='js/email-saran.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/menu.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/lebar.js') }}" defer></script>
 </head>
 <body class="bg-white min-h-screen flex flex-col text-ink font-sans">
 

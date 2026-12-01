@@ -1,0 +1,77 @@
+/* Sumber CSS. Build: ./bin/tailwindcss -i static/src/input.css -o static/css/app.css --minify
+   Jangan edit static/css/app.css langsung (hasil build). */
+
+/* Font lokal (OFL, lihat static/fonts/OFL.txt) — tanpa Google Fonts supaya CSP font-src 'self' & jalan di DMZ */
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/Barlow-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/Barlow-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/Barlow-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/Barlow-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/BarlowCondensed-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/BarlowCondensed-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../fonts/BarlowCondensed-ExtraBold.woff2") format("woff2");
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Titik/blok warna produk: satu kelas per kunci models/product.py COLORS (pengganti style="background: ...").
+   Ditulis di luar @layer supaya selalu ikut ke hasil build. Tambah warna baru di COLORS -> tambah juga di sini. */
+.swatch-black { background-color: #111111; } /* Hitam */
+.swatch-white { background-color: #FFFFFF; } /* Putih */
+.swatch-grey { background-color: #9CA3AF; } /* Abu-abu */
+.swatch-cream { background-color: #EDE3CF; } /* Krem */
+.swatch-brown { background-color: #7C4A2D; } /* Cokelat */
+.swatch-red { background-color: #DC2626; } /* Merah */
+.swatch-maroon { background-color: #7F1D1D; } /* Maroon */
+.swatch-pink { background-color: #F9A8D4; } /* Pink */
+.swatch-orange { background-color: #F97316; } /* Oranye */
+.swatch-yellow { background-color: #FACC15; } /* Kuning */
+.swatch-green { background-color: #16A34A; } /* Hijau */
+.swatch-blue { background-color: #2563EB; } /* Biru */
+.swatch-light_blue { background-color: #7DD3FC; } /* Biru muda */
+.swatch-navy { background-color: #1E3A8A; } /* Navy */
+.swatch-purple { background-color: #7C3AED; } /* Ungu */
+.swatch-silver { background-color: #C0C0C0; } /* Perak */
+.swatch-gold { background-color: #D4AF37; } /* Emas */

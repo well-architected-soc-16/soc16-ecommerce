@@ -8,7 +8,7 @@ Berjalan di **srv-web (DMZ)**, database di **srv-db** (PostgreSQL). Tim lain mem
 - **Claude Code**: menulis dan mengubah kode di repo ini (backend, model, route, form, template sesuai instruksi).
 - **Desain tampilan TIDAK ditentukan di sini.** Acuan desain ada di Figma dan dikirim terpisah per fitur.
   Jangan mendesain ulang tampilan atas inisiatif sendiri; kalau membuat template baru, ikuti gaya yang sudah ada
-  (hitam-putih, Tailwind CDN, font Barlow / Barlow Condensed).
+  (hitam-putih, Tailwind hasil build lokal, font Barlow / Barlow Condensed dari `static/fonts/`).
 - **Developer (manusia)**: menjalankan migrasi, menguji di browser, commit, push, dan membuat PR.
   **Jangan commit atau push.**
 
@@ -156,6 +156,28 @@ flask --app app buat-admin
 ```
 
 Jangan ubah tabel langsung lewat `psql`; semua perubahan skema lewat migrasi.
+
+## CSS (Tailwind standalone CLI, tanpa Node)
+
+Semua aset dari `/static` sendiri supaya CSP ketat (`default-src 'self'`) bisa dipakai dan tampilan jalan di srv-web (DMZ, tanpa internet).
+**Dilarang:** CDN (Tailwind, font, JS), `<script>` inline, atribut `style="..."`, `on*=` di HTML, `<iframe>` pihak ketiga.
+
+- Sumber: `static/src/input.css` (font lokal, `@tailwind`, kelas `.swatch-<warna>`) + `tailwind.config.js`.
+- Hasil: `static/css/app.css` (**di-commit**, jangan diedit langsung). Binary CLI di `bin/` (**tidak** di-commit).
+- Unduh sekali (Linux/WSL x64, Tailwind v3.4.17):
+  ```bash
+  mkdir -p bin
+  curl -sSL -o bin/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.17/tailwindcss-linux-x64
+  chmod +x bin/tailwindcss
+  ```
+- Build setiap kali template/JS menambah kelas baru (atau `--watch` saat ngoding):
+  ```bash
+  ./bin/tailwindcss -i static/src/input.css -o static/css/app.css --minify
+  ./bin/tailwindcss -i static/src/input.css -o static/css/app.css --watch
+  ```
+- Warna dinamis: pakai kelas `swatch-{{ kunci_warna }}` (17 warna `COLORS`); warna baru di `COLORS` → tambah juga di `input.css`.
+- Lebar dinamis (persen): atribut `data-width="92.0"`, diisi `static/js/lebar.js` (JS boleh mengubah `element.style`, CSP tidak memblokir).
+- Kelas Tailwind harus ditulis utuh di template (jangan dirangkai, mis. `"bg-" ~ warna`) supaya terdeteksi saat build.
 
 ## Git
 
