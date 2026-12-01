@@ -77,11 +77,11 @@
                class="block w-16 h-16 rounded-lg overflow-hidden bg-neutral-100 {{ 'border-2 border-ink' if active else 'border border-neutral-200 hover:border-neutral-400' }}">
               {# Foto varian belum ada: kotak berisi blok warna sebagai pengganti #}
               <span class="flex h-full w-full p-2 gap-0.5" aria-hidden="true">
-                {% for c in v.colors %}<span class="flex-1 rounded-sm border border-black/10" style="background: {{ c.color | color_hex }}"></span>{% endfor %}
+                {% for c in v.colors %}<span class="flex-1 rounded-sm border border-black/10 swatch-{{ c.color }}"></span>{% endfor %}
               </span>
             </a>
             <span class="flex gap-1" aria-hidden="true">
-              {% for c in v.colors %}<span class="w-2.5 h-2.5 rounded-full border border-neutral-300" style="background: {{ c.color | color_hex }}"></span>{% endfor %}
+              {% for c in v.colors %}<span class="w-2.5 h-2.5 rounded-full border border-neutral-300 swatch-{{ c.color }}"></span>{% endfor %}
             </span>
             {% if v.total_stock == 0 %}<span class="text-[11px] leading-none text-neutral-500">Habis</span>{% endif %}
           </li>
@@ -226,7 +226,7 @@
             <li class="grid grid-cols-[2rem_1fr_2rem] items-center gap-2 text-sm">
               <span>{{ star }}★</span>
               <span class="h-2 rounded-full bg-neutral-200 overflow-hidden" aria-hidden="true">
-                <span class="block h-full rounded-full bg-ink" style="width: {{ ((count / summary.total * 100) if summary.total else 0) | round(1) }}%"></span>
+                <span class="block h-full w-0 rounded-full bg-ink" data-width="{{ ((count / summary.total * 100) if summary.total else 0) | round(1) }}"></span>
               </span>
               <span class="text-right text-neutral-600">{{ count }}<span class="sr-only"> ulasan bintang {{ star }}</span></span>
             </li>

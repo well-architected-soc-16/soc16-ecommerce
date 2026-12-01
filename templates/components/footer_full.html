@@ -6,10 +6,13 @@
 
     <div>
       <p class="{{ judul }}">Lokasi</p>
-      <div class="w-full max-w-[282px] aspect-square overflow-hidden rounded-xl border border-neutral-200 bg-neutral-100">
-        <iframe src="https://www.google.com/maps?q=Politeknik+Negeri+Batam&output=embed"
-                title="Peta lokasi Politeknik Negeri Batam" class="w-full h-full border-0"
-                loading="lazy" referrerpolicy="no-referrer"></iframe>
+      {# Tanpa iframe Google Maps: CSP default-src 'self' dan srv-web (DMZ) tanpa internet. Peta dibuka lewat tautan di bawah. #}
+      <div class="w-full max-w-[282px] aspect-square rounded-xl border border-neutral-200 bg-neutral-100 flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" class="w-10 h-10" aria-hidden="true">
+          <path fill="#DC2626" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
+        </svg>
+        <p class="font-display font-bold text-base uppercase tracking-[0.6px] text-ink">Politeknik Negeri Batam</p>
+        <p class="text-xs text-neutral-500">Jl. Ahmad Yani, Batam Kota, Kota Batam</p>
       </div>
       <p class="mt-3">Tower A Politeknik Negeri Batam</p>
       <a href="https://www.google.com/maps/search/?api=1&query=Politeknik+Negeri+Batam"

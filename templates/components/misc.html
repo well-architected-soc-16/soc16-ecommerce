@@ -19,7 +19,7 @@
             title="{{ 'Hapus dari wishlist' if saved else 'Simpan ke wishlist' }}">
       {% set px = 18 if kind == 'card' else 24 %}
       <img src="{{ url_for('static', filename='icons/heart-filled.svg' if saved else 'icons/heart.svg') }}"
-           alt="" width="{{ px }}" height="{{ px }}" style="width: {{ px }}px; height: {{ px }}px" aria-hidden="true">
+           alt="" width="{{ px }}" height="{{ px }}" class="{{ 'w-[18px] h-[18px]' if kind == 'card' else 'w-6 h-6' }}" aria-hidden="true">
     </button>
   </form>
 {% endif %}
@@ -50,11 +50,12 @@
 </div>
 {%- endmacro %}
 
-{# Bintang rating: 5 bintang abu + lapisan kuning selebar nilai (mis. 4,6 -> 92%). #}
+{# Bintang rating: 5 bintang abu + lapisan kuning selebar nilai (mis. 4,6 -> 92%).
+   Lebar diisi static/js/lebar.js dari data-width (bukan style inline, supaya CSP style-src 'self' tetap ketat). #}
 {% macro stars(value, cls="text-base") -%}
 <span class="relative inline-block leading-none tracking-[1px] {{ cls }}" aria-hidden="true">
   <span class="text-neutral-300">★★★★★</span>
-  <span class="absolute inset-0 overflow-hidden whitespace-nowrap text-yellow-400" style="width: {{ ((value or 0) / 5 * 100) | round(1) }}%">★★★★★</span>
+  <span class="absolute inset-y-0 left-0 w-0 overflow-hidden whitespace-nowrap text-yellow-400" data-width="{{ ((value or 0) / 5 * 100) | round(1) }}">★★★★★</span>
 </span>
 {%- endmacro %}
 

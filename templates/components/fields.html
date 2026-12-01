@@ -71,7 +71,7 @@
     {% for opt in field %}
       <label class="flex items-center gap-2 text-sm text-[#111] cursor-pointer">
         {{ opt(class="w-4 h-4 accent-[#111]") }}
-        {% if swatch %}<span class="w-3.5 h-3.5 rounded-full border border-neutral-300 shrink-0" style="background: {{ opt.data | color_hex }}" aria-hidden="true"></span>{% endif %}
+        {% if swatch %}<span class="w-3.5 h-3.5 rounded-full border border-neutral-300 shrink-0 swatch-{{ opt.data }}" aria-hidden="true"></span>{% endif %}
         {{ opt.label.text }}
       </label>
     {% endfor %}
