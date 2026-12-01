@@ -157,6 +157,21 @@ flask --app app buat-admin
 
 Jangan ubah tabel langsung lewat `psql`; semua perubahan skema lewat migrasi.
 
+## Header keamanan & uji
+
+- `app.py` → `SECURITY_HEADERS` lewat `@app.after_request` (semua respons, termasuk `/static` dan error):
+  CSP ketat (`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none';
+  base-uri 'self'; form-action 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), camera=(), microphone=()`.
+- **HSTS di Nginx**, bukan di aplikasi. Jangan melonggarkan CSP (`'unsafe-inline'`, domain luar); pindahkan kode ke `static/`.
+- Mode `--debug`: halaman debugger Werkzeug ikut kena CSP (tombol interaktifnya tidak jalan) — wajar.
+- Uji (laptop saja, `pytest` tidak dipasang di server):
+  ```bash
+  pip install -r requirements-dev.txt
+  pytest                                   # tanpa DB: header + cek template
+  TEST_DATABASE_URL=postgresql+psycopg://ecom:...@localhost/ecommerce pytest   # + halaman utama (hanya GET)
+  ```
+
 ## CSS (Tailwind standalone CLI, tanpa Node)
 
 Semua aset dari `/static` sendiri supaya CSP ketat (`default-src 'self'`) bisa dipakai dan tampilan jalan di srv-web (DMZ, tanpa internet).
