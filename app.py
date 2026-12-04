@@ -5,6 +5,26 @@ from audit import init_audit, WIB
 from config import Config
 from extensions import db, migrate, csrf
 
+# CSP ketat: semua aset dari /static sendiri (tanpa CDN, tanpa script/style inline, tanpa iframe pihak ketiga).
+# Jangan longgarkan dengan 'unsafe-inline' / domain luar; pindahkan kodenya ke static/ (lihat CLAUDE.md bagian CSS).
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+])
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+}
+
 
 def create_app():
     app = Flask(__name__)
@@ -17,6 +37,14 @@ def create_app():
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
+
+    # Header keamanan untuk SEMUA respons (halaman, /static, error). HSTS sengaja tidak di sini: diatur Nginx.
+    # setdefault: route tertentu masih bisa menimpa kalau benar-benar perlu (mis. CSP khusus).
+    @app.after_request
+    def set_security_headers(response):
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
 
     import models  # noqa: F401  (daftarkan semua tabel untuk Flask-Migrate)
 

@@ -1,0 +1,3 @@
+# Hanya untuk laptop / CI, JANGAN dipasang di srv-web
+-r requirements.txt
+pytest==8.4.2
