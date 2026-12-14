@@ -93,13 +93,15 @@ def current_path():
 def url_with(**changes):
     """URL halaman sekarang dengan parameter query diubah; nilai None menghapus parameter.
 
+    Parameter yang muncul berkali-kali (mis. ?brand=nike&brand=puma) tetap terbawa semua.
     Dipakai tautan urut/filter supaya parameter lain tetap terbawa. Nilai tetap divalidasi
     whitelist di route masing-masing.
     """
-    args = request.args.to_dict()
+    view_args = request.view_args or {}
+    args = {k: v for k, v in request.args.to_dict(flat=False).items() if k not in view_args and k != "_external"}
     for key, value in changes.items():
         if value is None:
             args.pop(key, None)
         else:
             args[key] = value
-    return url_for(request.endpoint, **(request.view_args or {}), **args)
+    return url_for(request.endpoint, **view_args, **args)
