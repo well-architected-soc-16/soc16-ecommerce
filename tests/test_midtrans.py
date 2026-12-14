@@ -105,8 +105,11 @@ def test_token_nominal_dari_server_dan_dipakai_ulang(mt):
     assert payment.status == "pending" and payment.proof_filename is None
 
     page = budi.get(f"/pesanan/{number}/bayar")
-    assert "app.sandbox.midtrans.com" in page.headers["Content-Security-Policy"]
-    assert "unsafe-inline" not in page.headers["Content-Security-Policy"]
+    # CSP dipecah per direktif; sumber dicek sebagai item utuh (bukan potongan teks)
+    csp = dict(part.strip().split(" ", 1) for part in page.headers["Content-Security-Policy"].split(";"))
+    assert csp["script-src"].split() == ["'self'", "https://app.sandbox.midtrans.com"]
+    assert "https://app.sandbox.midtrans.com" in csp["frame-src"].split()
+    assert all("unsafe-inline" not in value for value in csp.values())
     assert "SB-Mid-server" not in page.get_data(as_text=True)
 
     r1 = budi.post(f"/pesanan/{number}/midtrans/token", json={"amount": 100})  # nominal palsu diabaikan
