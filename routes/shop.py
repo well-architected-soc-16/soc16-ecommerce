@@ -1,13 +1,13 @@
 import os
-from datetime import timedelta
 
 from flask import Blueprint, render_template, request, redirect, url_for, current_app, g
 from sqlalchemy.orm import selectinload
 
 from extensions import db
 from models import (
-    Brand, Product, ProductSize, Order, OrderItem, Review, now_utc,
+    Brand, Product, ProductSize, Order, OrderItem, Review, COLORS,
 )
+from routes import katalog
 
 shop_bp = Blueprint("shop", __name__)
 
@@ -56,8 +56,7 @@ SLIDES = [
     },
 ]
 
-# Kotak "Jelajahi koleksi". Parameter filternya baru diproses di issue Katalog (1.04);
-# untuk sekarang /produk mengabaikannya dan menampilkan semua produk (urut terbaru).
+# Kotak "Jelajahi koleksi". Parameternya diproses filter katalog (routes/katalog.py).
 COLLECTIONS = [
     {"title": "Top 50 sepatu", "text": "Paling dicari minggu ini", "params": {"urut": "terlaris"}, "image": "top-50.jpg"},
     {"title": "Sepatu lari", "text": "Ringan untuk latihan harian", "params": {"jenis": "running"}, "image": "lari.jpg"},
@@ -68,8 +67,7 @@ COLLECTIONS = [
 SHELF_LIMIT = 10          # maks. kartu per rak geser
 TOP_BRANDS_LIMIT = 7      # kotak "Belanja per brand"
 BESTSELLER_DAYS = 30
-SOLD_STATUSES = ("paid", "shipped", "completed")  # pesanan yang dihitung sebagai terjual
-PER_PAGE = 12
+SOLD_STATUSES = katalog.SOLD_STATUSES
 
 RELATED_LIMIT = 10
 REVIEWS_FIRST = 3        # ulasan yang tampil pertama
@@ -101,29 +99,46 @@ def _static_exists(*parts):
 
 
 def catalog_data():
-    q = (request.args.get("q") or "").strip()[:100]
-    brand_slug = (request.args.get("brand") or "").strip()[:120]
-    page = request.args.get("page", 1, type=int)
+    f = katalog.parse_filters()
+    query = _with_card_data(katalog.apply_filters(db.select(Product), f))
+    pagination = db.paginate(query, page=f["page"], per_page=katalog.PER_PAGE, error_out=False)
+    if pagination.pages and f["page"] > pagination.pages:  # ?page=999 -> halaman terakhir
+        pagination = db.paginate(query, page=pagination.pages, per_page=katalog.PER_PAGE, error_out=False)
 
-    query = _with_card_data(db.select(Product).where(Product.is_active.is_(True)))
+    chips = katalog.active_chips(f)
+    brand_rows = katalog.brand_facets()
+    selected = {b.id for b in f["brands"]}
+    data = {
+        "f": f,
+        "pagination": pagination,
+        "pages": katalog.page_window(pagination),
+        "chips": chips,
+        # "Hapus semua": buang semua filter, kata kunci & urutan tetap
+        "clear_url": url_for("shop.catalog", q=f["q"] or None, urut=f["sort"] if f["sort"] != "terbaru" else None),
+        "brand_rows": brand_rows,
+        "brands_visible": katalog.BRANDS_VISIBLE,
+        # Brand terpilih yang ada di daftar tersembunyi -> daftar dibuka
+        "brands_more_open": any(b.id in selected for b, _n in brand_rows[katalog.BRANDS_VISIBLE:]),
+        "size_rows": katalog.size_facets(),
+        "colors": COLORS,
+        "sorts": katalog.SORTS,
+        "stocks": katalog.STOCKS,
+        "collections": katalog.COLLECTIONS,
+        "price_presets": katalog.PRICE_PRESETS,
+        "per_page": katalog.PER_PAGE,
+    }
 
-    active_brand = None
-    if brand_slug:
-        active_brand = db.session.execute(
-            db.select(Brand).filter_by(slug=brand_slug)
-        ).scalar_one_or_none()
-        if active_brand:
-            query = query.where(Product.brand_id == active_brand.id)
-
-    if q:
-        query = query.where(Product.name.icontains(q, autoescape=True))
-
-    query = query.order_by(Product.created_at.desc(), Product.id.desc())
-    pagination = db.paginate(query, page=page, per_page=PER_PAGE, error_out=False)
-
-    brands = db.session.execute(db.select(Brand).order_by(Brand.name)).scalars().all()
-
-    return {"pagination": pagination, "q": q, "active_brand": active_brand, "brands": brands}
+    # 3.14 hasil kosong: saran brand (yang punya produk) + "Mungkin kamu suka"
+    if pagination.total == 0:
+        data["suggest_brands"] = [b for b, n in brand_rows if n > 0][: katalog.SUGGEST_BRANDS]
+        data["suggest_products"] = db.session.execute(
+            _with_card_data(
+                db.select(Product).where(Product.is_active.is_(True), Product.sizes.any(ProductSize.stock > 0))
+            )
+            .order_by(Product.created_at.desc(), Product.id.desc())
+            .limit(katalog.SUGGEST_PRODUCTS)
+        ).scalars().all()
+    return data
 
 
 def home_data():
@@ -162,17 +177,7 @@ def home_data():
         .limit(SHELF_LIMIT)
     ).scalars().all()
 
-    sold = (
-        db.select(ProductSize.product_id, db.func.sum(OrderItem.quantity).label("qty"))
-        .join(OrderItem, OrderItem.product_size_id == ProductSize.id)
-        .join(Order, Order.id == OrderItem.order_id)
-        .where(
-            Order.status.in_(SOLD_STATUSES),
-            Order.created_at >= now_utc() - timedelta(days=BESTSELLER_DAYS),
-        )
-        .group_by(ProductSize.product_id)
-        .subquery()
-    )
+    sold = katalog.sold_subquery(BESTSELLER_DAYS)
     bestsellers = db.session.execute(
         _with_card_data(db.select(Product).join(sold, sold.c.product_id == Product.id).where(active))
         .order_by(sold.c.qty.desc(), Product.id.desc())
