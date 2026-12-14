@@ -32,7 +32,13 @@
     <p class="font-medium">Audit Log</p>
     <p class="text-sm text-neutral-500">Riwayat login &amp; aksi admin</p>
   </a>
-  {% for name in ["Pesanan", "Verifikasi Pembayaran", "Kelola User"] %}
+  <a href="{{ url_for('admin.payment_list') }}" class="bg-white rounded-xl border border-neutral-200 p-4 hover:bg-neutral-100">
+    <p class="font-medium">Verifikasi Pembayaran
+      {% if stat.payments_pending %}<span class="ml-1 rounded-full bg-[#111] px-2 text-xs text-white">{{ stat.payments_pending }}</span>{% endif %}
+    </p>
+    <p class="text-sm text-neutral-500">Periksa bukti transfer customer</p>
+  </a>
+  {% for name in ["Pesanan", "Kelola User"] %}
     <div class="bg-neutral-100 rounded-xl p-4 text-neutral-400">
       <p class="font-medium">{{ name }}</p>
       <p class="text-sm">Segera hadir</p>

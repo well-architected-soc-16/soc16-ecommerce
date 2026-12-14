@@ -26,9 +26,11 @@ SECURITY_HEADERS = {
 }
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if test_config:  # hanya untuk pytest (mis. database SQLite di memori)
+        app.config.update(test_config)
 
     if app.config["TRUST_PROXY"]:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
@@ -50,14 +52,28 @@ def create_app():
 
     from routes.auth import auth_bp
     from routes.admin import admin_bp
+    import routes.admin_payments  # noqa: F401  (route verifikasi pembayaran di admin_bp)
     from routes.shop import shop_bp
     from routes.wishlist import wishlist_bp, wishlist_ids
     from routes.cart import cart_bp, cart_count
+    from routes.checkout import order_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(shop_bp)
     app.register_blueprint(wishlist_bp)
     app.register_blueprint(cart_bp)
+    app.register_blueprint(order_bp)
+
+    # File terlalu besar (MAX_CONTENT_LENGTH): kembali ke halaman upload dengan pesan, bukan halaman 413 polos
+    from flask import flash, redirect, request
+    from werkzeug.exceptions import RequestEntityTooLarge
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def too_large(error):
+        if request.endpoint == "order.pay":
+            flash("Ukuran file maksimal 2 MB.", "error")
+            return redirect(request.path)
+        return error
 
     # Global (bukan context processor) supaya terbaca juga di macro yang di-import, mis. product_card
     from utils import current_path, url_with
@@ -82,6 +98,24 @@ def create_app():
     @app.template_filter("wib")
     def format_wib(dt):
         return dt.astimezone(WIB).strftime("%d-%m-%Y %H:%M:%S") if dt else "-"
+
+    @app.template_filter("sejak")
+    def time_ago(dt):
+        """'16 menit lalu', '10 jam lalu', '3 hari lalu'."""
+        if not dt:
+            return "-"
+        from datetime import timezone
+        from models import now_utc
+        if dt.tzinfo is None:  # SQLite (uji) mengembalikan waktu tanpa zona; nilainya UTC
+            dt = dt.replace(tzinfo=timezone.utc)
+        minutes = max(int((now_utc() - dt).total_seconds() // 60), 0)
+        if minutes < 1:
+            return "baru saja"
+        if minutes < 60:
+            return f"{minutes} menit lalu"
+        if minutes < 60 * 24:
+            return f"{minutes // 60} jam lalu"
+        return f"{minutes // (60 * 24)} hari lalu"
 
     MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 

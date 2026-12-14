@@ -8,7 +8,7 @@ from audit import catat, WIB
 from extensions import db
 from forms.admin import BrandForm, ProductForm, DeleteProductForm
 from models import (
-    Brand, Product, ProductColor, ProductGroup, ProductSize, OrderItem, User, AuditLog, now_utc,
+    Brand, Product, ProductColor, ProductGroup, ProductSize, OrderItem, Payment, User, AuditLog, now_utc,
 )
 from utils import slug_unik
 
@@ -47,6 +47,7 @@ def dashboard():
             .join(stock_per_product, stock_per_product.c.product_id == Product.id)
             .where(Product.is_active.is_(True), stock_per_product.c.total == 0)
         ),
+        "payments_pending": count(db.select(db.func.count(Payment.id)).where(Payment.status == "pending")),
         "failed_logins_24h": count(
             db.select(db.func.count(AuditLog.id)).where(
                 AuditLog.event == "login_failed",

@@ -1,0 +1,54 @@
+from flask_wtf import FlaskForm
+from flask_wtf.file import FileField, FileRequired
+from wtforms import RadioField, StringField, SubmitField, TextAreaField
+from wtforms.validators import DataRequired, Length, Optional, Regexp
+
+
+class CheckoutForm(FlaskForm):
+    """Figma 3.04. Harga, jumlah, dan total TIDAK ada di form: dihitung ulang server dari keranjang."""
+    recipient_name = StringField(
+        "Nama penerima", validators=[DataRequired(message="Nama penerima wajib diisi."), Length(max=100)]
+    )
+    recipient_phone = StringField(
+        "No. HP",
+        validators=[
+            DataRequired(message="No. HP wajib diisi."),
+            Length(max=20),
+            Regexp(r"^\+?[0-9][0-9 \-]{7,18}$", message="No. HP hanya angka (boleh +, spasi, -), 8–20 karakter"),
+        ],
+    )
+    shipping_address = TextAreaField(
+        "Alamat lengkap",
+        validators=[DataRequired(message="Alamat wajib diisi."), Length(min=10, max=500, message="Alamat 10–500 karakter")],
+    )
+    note = TextAreaField("Catatan untuk penjual (opsional)", validators=[Optional(), Length(max=500)])
+    # Satu-satunya metode di Figma 3.04; whitelist tetap dicek (nilai lain ditolak "Not a valid choice")
+    method = RadioField(
+        "Metode pembayaran",
+        choices=[("bank_transfer", "Transfer bank")],
+        default="bank_transfer",
+        validators=[DataRequired(message="Pilih metode pembayaran.")],
+    )
+    submit = SubmitField("Buat pesanan")
+
+
+class ProofForm(FlaskForm):
+    """Figma 3.05. Isi file dicek di payments.save_proof (bukan hanya ekstensi/MIME dari browser)."""
+    proof = FileField("Bukti transfer", validators=[FileRequired(message="Pilih file bukti transfer.")])
+    submit = SubmitField("Kirim bukti bayar")
+
+
+class CancelOrderForm(FlaskForm):
+    submit = SubmitField("Ya, batalkan pesanan")
+
+
+class VerifyPaymentForm(FlaskForm):
+    submit = SubmitField("Terima pembayaran")
+
+
+class RejectPaymentForm(FlaskForm):
+    reason = TextAreaField(
+        "Alasan penolakan",
+        validators=[DataRequired(message="Isi alasan penolakan."), Length(min=5, max=500, message="Alasan 5–500 karakter")],
+    )
+    submit = SubmitField("Tolak pembayaran")
