@@ -22,7 +22,8 @@ class CheckoutForm(FlaskForm):
         validators=[DataRequired(message="Alamat wajib diisi."), Length(min=10, max=500, message="Alamat 10–500 karakter")],
     )
     note = TextAreaField("Catatan untuk penjual (opsional)", validators=[Optional(), Length(max=500)])
-    # Satu-satunya metode di Figma 3.04; whitelist tetap dicek (nilai lain ditolak "Not a valid choice")
+    # Pilihan diisi route: transfer bank selalu ada, Midtrans hanya bila kuncinya diisi (#54).
+    # Whitelist tetap dicek WTForms (nilai lain ditolak "Not a valid choice").
     method = RadioField(
         "Metode pembayaran",
         choices=[("bank_transfer", "Transfer bank")],

@@ -10,9 +10,11 @@ Aturan:
 - Upload bukti hanya saat status pending_payment (pertama kali atau setelah ditolak). Isi file dicek di payments.py.
 - Batal hanya saat pending_payment (belum ada bukti yang menunggu diperiksa); stok dikembalikan.
 """
+import logging
 import secrets
+from datetime import timedelta, timezone
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, url_for
+from flask import Blueprint, abort, current_app, flash, g, jsonify, make_response, redirect, render_template, url_for
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
@@ -20,13 +22,31 @@ from audit import catat
 from extensions import db
 from forms.checkout import CancelOrderForm, CheckoutForm, ProofForm
 from models import Cart, CartItem, Order, OrderItem, Payment, Product, ProductSize, color_label, now_utc
+import midtrans_gateway as gw
 from payments import ProofError, delete_proof, save_proof
 from routes.cart import _require_customer
+
+log = logging.getLogger(__name__)
 
 order_bp = Blueprint("order", __name__)
 
 ORDER_PREFIX = "PRN-"
 ORDER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # tanpa 0/O/1/I supaya mudah dibaca
+
+METHOD_CHOICES = [("bank_transfer", "Transfer bank"), ("midtrans", "Bayar otomatis (Midtrans Sandbox)")]
+
+# CSP khusus halaman bayar Midtrans: hanya domain Snap Sandbox yang dibuka, tetap tanpa 'unsafe-inline'.
+MIDTRANS_CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' https://app.sandbox.midtrans.com",
+    "style-src 'self' https://app.sandbox.midtrans.com",
+    "img-src 'self' data: https://*.midtrans.com",
+    "connect-src 'self' https://app.sandbox.midtrans.com https://api.sandbox.midtrans.com",
+    "frame-src https://app.sandbox.midtrans.com https://api.sandbox.midtrans.com",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+])
 
 
 class CheckoutError(Exception):
@@ -39,6 +59,10 @@ def new_order_number():
         number = ORDER_PREFIX + "".join(secrets.choice(ORDER_ALPHABET) for _ in range(6))
         if not db.session.execute(db.select(Order.id).filter_by(order_number=number)).first():
             return number
+
+
+def _method_choices():
+    return [c for c in METHOD_CHOICES if c[0] != "midtrans" or gw.enabled()]
 
 
 def _cart_rows(lock=False):
@@ -117,6 +141,9 @@ def place_order(form):
         db.session.delete(r["item"])
     order.subtotal = subtotal
     order.total_amount = subtotal + order.shipping_cost
+    if form.method.data == "midtrans":
+        # Baris pembayaran dibuat sekarang supaya metode tercatat; status dari Midtrans (bukan admin)
+        order.payment = Payment(method="midtrans", status="pending", amount=order.total_amount)
     db.session.add(order)
     db.session.flush()  # CHECK stock >= 0 / UNIQUE order_number dicek di sini, masih dalam transaksi
     return order
@@ -139,6 +166,7 @@ def checkout():
         return denied
 
     form = CheckoutForm()
+    form.method.choices = _method_choices()
     if form.validate_on_submit():
         try:
             order = place_order(form)
@@ -152,7 +180,7 @@ def checkout():
             flash("Stok berubah saat pesanan dibuat. Periksa keranjang lalu coba lagi.", "error")
             return redirect(url_for("cart.index"))
         catat("order_created", user=g.user, order_number=order.order_number,
-              total=str(order.total_amount), items=len(order.items))
+              total=str(order.total_amount), items=len(order.items), method=form.method.data)
         flash(f"Pesanan {order.order_number} berhasil dibuat.", "success")
         return redirect(url_for("order.pay", order_number=order.order_number))
 
@@ -184,7 +212,7 @@ def pay(order_number):
 
     if form.validate_on_submit():
         order = _own_order(order_number, lock=True)  # kunci: dua upload bersamaan tidak saling timpa
-        if order.status != "pending_payment":
+        if order.status != "pending_payment" or (order.payment and order.payment.method == "midtrans"):
             db.session.rollback()
             flash("Bukti bayar tidak bisa dikirim untuk status pesanan ini.", "error")
             return redirect(url_for("order.pay", order_number=order_number))
@@ -233,7 +261,16 @@ def pay(order_number):
         "account": current_app.config["BANK_ACCOUNT"],
         "holder": current_app.config["BANK_HOLDER"],
     }
-    return render_template("shop/payment.html", order=order, form=form, cancel_form=CancelOrderForm(), bank=bank)
+    is_midtrans = bool(order.payment and order.payment.method == "midtrans")
+    response = make_response(render_template(
+        "shop/payment.html", order=order, form=form, cancel_form=CancelOrderForm(), bank=bank,
+        is_midtrans=is_midtrans,
+        midtrans_ready=is_midtrans and gw.enabled() and order.status == "pending_payment",
+        snap_js=gw.SNAP_JS, client_key=gw.client_key(), expiry_minutes=gw.SNAP_EXPIRY_MINUTES,
+    ))
+    if is_midtrans:
+        response.headers["Content-Security-Policy"] = MIDTRANS_CSP
+    return response
 
 
 @order_bp.route("/pesanan/<order_number>/batal", methods=["POST"])
@@ -244,12 +281,31 @@ def cancel(order_number):
     form = CancelOrderForm()
     if not form.validate_on_submit():
         abort(400)
+    order = _own_order(order_number)
+    if order.status != "pending_payment":
+        flash("Pesanan ini tidak bisa dibatalkan lagi.", "error")
+        return redirect(url_for("order.pay", order_number=order_number))
+
+    if order.payment and order.payment.method == "midtrans":
+        blocked = _midtrans_cancel_blocked(order)
+        if blocked:
+            flash(blocked, "error")
+            return redirect(url_for("order.pay", order_number=order_number))
+
     order = _own_order(order_number, lock=True)
     if order.status != "pending_payment":
         db.session.rollback()
         flash("Pesanan ini tidak bisa dibatalkan lagi.", "error")
         return redirect(url_for("order.pay", order_number=order_number))
+    restock_and_cancel(order, "Dibatalkan pembeli")
+    db.session.commit()
+    catat("order_cancelled", user=g.user, order_number=order.order_number, by="customer")
+    flash(f"Pesanan {order.order_number} dibatalkan. Stok dikembalikan.", "success")
+    return redirect(url_for("order.pay", order_number=order_number))
 
+
+def restock_and_cancel(order, reason):
+    """Kembalikan stok (baris product_sizes dikunci, urut id) lalu tandai pesanan dibatalkan. Belum commit."""
     size_ids = sorted(i.product_size_id for i in order.items if i.product_size_id)
     sizes = {
         s.id: s for s in db.session.execute(
@@ -261,8 +317,157 @@ def cancel(order_number):
             sizes[item.product_size_id].stock += item.quantity
     order.status = "cancelled"
     order.cancelled_at = now_utc()
-    order.cancel_reason = "Dibatalkan pembeli"
+    order.cancel_reason = reason
+
+
+# ---------- Midtrans Snap Sandbox (#54) ----------
+
+def _aware(dt):
+    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _midtrans_cancel_blocked(order):
+    """Pesan penolakan kalau pesanan Midtrans belum boleh dibatalkan, atau None.
+
+    Transaksi yang masih berjalan di Midtrans (mis. VA belum dibayar) bisa saja dibayar setelah pesanan
+    dibatalkan; karena Server Key sengaja tanpa izin Cancel/Expire, pesanan baru boleh dibatalkan kalau
+    Midtrans belum punya transaksinya dan token Snap sudah kedaluwarsa, atau transaksinya sudah gagal.
+    """
+    try:
+        response = gw.get_status(order.order_number)
+    except gw.GatewayError:
+        return "Status Midtrans belum bisa dicek. Coba lagi sebentar lagi."
+    if response is None:
+        token_at = _aware(order.payment.uploaded_at) if order.payment.snap_token else None
+        if token_at and now_utc() - token_at < timedelta(minutes=gw.SNAP_EXPIRY_MINUTES):
+            return f"Halaman bayar Midtrans masih aktif. Pesanan bisa dibatalkan setelah {gw.SNAP_EXPIRY_MINUTES} menit sejak tombol bayar ditekan."
+        return None
+    result = gw.map_status(response)
+    if result == "failed":
+        return None
+    sync_midtrans(order.order_number, actor=g.user, response=response)
+    if result == "paid":
+        return "Pembayaran Midtrans sudah lunas, pesanan tidak bisa dibatalkan."
+    return "Transaksi Midtrans masih menunggu pembayaran. Selesaikan atau tunggu sampai kedaluwarsa."
+
+
+def sync_midtrans(order_number, actor, response=None):
+    """Ambil status dari server Midtrans lalu terapkan ke pesanan. Mengembalikan hasil singkat:
+    not_midtrans | final | not_started | pending | challenge | paid | failed | mismatch.
+    GatewayError diteruskan ke pemanggil. API dipanggil SEBELUM baris dikunci (jangan tahan kunci saat menunggu jaringan).
+    """
+    if response is None:
+        response = gw.get_status(order_number)
+
+    order = db.session.execute(
+        db.select(Order).filter_by(order_number=order_number).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
+    payment = order.payment
+    if payment is None or payment.method != "midtrans":
+        db.session.rollback()
+        return "not_midtrans"
+    if payment.status != "pending":
+        db.session.rollback()
+        return "final"
+
+    now = now_utc()
+    payment.gateway_checked_at = now
+    if response is None:
+        db.session.commit()
+        return "not_started"
+
+    payment.gateway_status = str(response.get("transaction_status") or "")[:30] or None
+    payment.gateway_payment_type = str(response.get("payment_type") or "")[:30] or None
+    payment.gateway_transaction_id = str(response.get("transaction_id") or "")[:64] or None
+    result = gw.map_status(response)
+
+    if result == "paid":
+        if not gw.matches_order(response, order):
+            db.session.commit()
+            log.warning("Midtrans mismatch order=%s", order_number)
+            catat("payment_midtrans_mismatch", user=actor, order_number=order_number,
+                  gross_amount=str(response.get("gross_amount")))
+            return "mismatch"
+        payment.status = "verified"
+        payment.verified_at = now
+        payment.uploaded_at = payment.uploaded_at or now
+        late = order.status == "cancelled"
+        if order.status == "pending_payment":
+            order.status = "paid"
+            order.paid_at = now
+        db.session.commit()
+        catat("payment_midtrans_paid", user=actor, order_number=order_number, amount=str(payment.amount),
+              payment_type=payment.gateway_payment_type, after_cancel=late)
+        return "paid"
+
+    if result == "failed":
+        payment.status = "rejected"
+        payment.rejection_reason = f"Transaksi Midtrans {payment.gateway_status or 'gagal'}"
+        if order.status == "pending_payment":
+            restock_and_cancel(order, f"Pembayaran Midtrans {payment.gateway_status or 'gagal'}")
+        db.session.commit()
+        catat("payment_midtrans_failed", user=actor, order_number=order_number, status=payment.gateway_status)
+        return "failed"
+
     db.session.commit()
-    catat("order_cancelled", user=g.user, order_number=order.order_number, by="customer")
-    flash(f"Pesanan {order.order_number} dibatalkan. Stok dikembalikan.", "success")
+    return result  # pending | challenge
+
+
+MIDTRANS_MESSAGES = {
+    "paid": ("Pembayaran diterima Midtrans. Pesanan berstatus Dibayar.", "success"),
+    "pending": ("Midtrans: menunggu pembayaran. Selesaikan pembayaran lalu cek status lagi.", "info"),
+    "challenge": ("Midtrans menahan transaksi untuk pemeriksaan. Cek lagi nanti.", "info"),
+    "not_started": ("Belum ada pembayaran di Midtrans. Tekan Bayar sekarang dan pilih metode.", "info"),
+    "failed": ("Transaksi Midtrans gagal/kedaluwarsa. Pesanan dibatalkan dan stok dikembalikan.", "error"),
+    "mismatch": ("Data transaksi Midtrans tidak cocok dengan pesanan. Admin akan memeriksa.", "error"),
+    "final": ("Status pembayaran sudah final.", "info"),
+    "not_midtrans": ("Pesanan ini tidak memakai Midtrans.", "error"),
+}
+
+
+@order_bp.route("/pesanan/<order_number>/midtrans/token", methods=["POST"])
+def midtrans_token(order_number):
+    """Snap token (JSON) untuk popup pembayaran. CSRF lewat header X-CSRFToken (dicek Flask-WTF)."""
+    denied = _require_customer(url_for("order.pay", order_number=order_number))
+    if denied:
+        return denied
+    order = _own_order(order_number, lock=True)
+    payment = order.payment
+    if not gw.enabled() or payment is None or payment.method != "midtrans" or order.status != "pending_payment":
+        db.session.rollback()
+        return jsonify({"error": "Pembayaran Midtrans tidak tersedia untuk pesanan ini."}), 400
+    if payment.snap_token:  # Midtrans menolak order_id yang sama dua kali: pakai token yang sudah ada
+        token = payment.snap_token
+        db.session.rollback()
+        return jsonify({"token": token})
+    try:
+        token = gw.create_token(order)
+    except gw.GatewayError:
+        db.session.rollback()
+        return jsonify({"error": "Midtrans sedang tidak bisa dihubungi. Coba lagi sebentar lagi."}), 502
+    payment.snap_token = token[:100]
+    payment.uploaded_at = now_utc()  # waktu token dibuat (dipakai aturan batal)
+    db.session.commit()
+    catat("payment_midtrans_created", user=g.user, order_number=order.order_number, amount=str(order.total_amount))
+    return jsonify({"token": token})
+
+
+@order_bp.route("/pesanan/<order_number>/midtrans/cek", methods=["POST"])
+def midtrans_check(order_number):
+    denied = _require_customer(url_for("order.pay", order_number=order_number))
+    if denied:
+        return denied
+    form = CancelOrderForm()  # hanya untuk validasi CSRF
+    if not form.validate_on_submit():
+        abort(400)
+    _own_order(order_number)  # 404 kalau bukan milik user
+    try:
+        result = sync_midtrans(order_number, actor=g.user)
+    except gw.GatewayError:
+        db.session.rollback()
+        flash("Midtrans sedang tidak bisa dihubungi. Coba lagi sebentar lagi.", "error")
+        return redirect(url_for("order.pay", order_number=order_number))
+    message, category = MIDTRANS_MESSAGES.get(result, ("Status diperbarui.", "info"))
+    flash(message, category)
     return redirect(url_for("order.pay", order_number=order_number))
