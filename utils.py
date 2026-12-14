@@ -1,8 +1,10 @@
 import re
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from flask import request
+from flask import current_app, redirect, request, url_for
+from werkzeug.exceptions import MethodNotAllowed, NotFound
+from werkzeug.routing import RequestRedirect
 
 from extensions import db
 
@@ -45,6 +47,43 @@ def safe_next(target):
     return target
 
 
+def local_url(target):
+    """URL internal yang aman untuk parameter next, atau None.
+
+    Lapis 1: safe_next() -> hanya path lokal.
+    Lapis 2 (whitelist): path harus cocok dengan route GET aplikasi ini; URL lalu DIBANGUN ULANG
+    dengan url_for(), jadi yang dipakai redirect selalu URL buatan server, bukan teks dari user.
+    Route yang tidak ada / bukan GET (mis. /keranjang/1/hapus) -> None.
+    """
+    path = safe_next(target)
+    if path is None:
+        return None
+    parts = urlsplit(path)
+    adapter = current_app.url_map.bind_to_environ(request.environ)
+    try:
+        endpoint, view_args = adapter.match(parts.path, method="GET")
+    except (NotFound, MethodNotAllowed, RequestRedirect):
+        return None
+    if endpoint == "static":  # next selalu halaman, bukan file statis
+        return None
+    query = {
+        key: values
+        for key, values in parse_qs(parts.query, keep_blank_values=True).items()
+        if key not in view_args and key != "_external"
+    }
+    return url_for(endpoint, **view_args, **query)
+
+
+def redirect_local(target, fallback):
+    """Satu-satunya tempat redirect ke tujuan dari user (next). Tujuan tidak aman -> fallback.
+
+    fallback harus URL buatan server (url_for). Semua route memakai fungsi ini, bukan redirect(next),
+    supaya pengecekan open redirect ada di satu tempat (dan CodeQL url-redirection paling banyak
+    menunjuk satu baris ini).
+    """
+    return redirect(local_url(target) or fallback)
+
+
 def current_path():
     """Path + query halaman sekarang, untuk parameter next (mis. "/produk?brand=nike")."""
     query = request.query_string.decode("utf-8", "ignore")
@@ -57,7 +96,6 @@ def url_with(**changes):
     Dipakai tautan urut/filter supaya parameter lain tetap terbawa. Nilai tetap divalidasi
     whitelist di route masing-masing.
     """
-    from flask import url_for
     args = request.args.to_dict()
     for key, value in changes.items():
         if value is None:

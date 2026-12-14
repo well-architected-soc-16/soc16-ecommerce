@@ -13,7 +13,7 @@ from audit import catat
 from extensions import db
 from models import Product, WishlistItem
 from routes.auth import login_required
-from utils import safe_next
+from utils import local_url, redirect_local
 
 wishlist_bp = Blueprint("wishlist", __name__)
 
@@ -48,11 +48,11 @@ def _customer_only():
 
 @wishlist_bp.route("/wishlist/<int:product_id>", methods=["POST"])
 def toggle(product_id):
-    back = safe_next(request.form.get("next"))
+    next_url = request.form.get("next")
 
     if g.user is None:
         flash("Masuk dulu untuk menyimpan produk ke wishlist.", "error")
-        return redirect(url_for("auth.login", next=back or url_for("wishlist.index")))
+        return redirect(url_for("auth.login", next=local_url(next_url) or url_for("wishlist.index")))
     _customer_only()
 
     # Produk tersembunyi / tidak ada -> 404 (tidak bisa disimpan)
@@ -81,7 +81,7 @@ def toggle(product_id):
             db.session.commit()
         flash("Dihapus dari wishlist.", "success")
 
-    return redirect(back or url_for("shop.detail", slug=product.slug))
+    return redirect_local(next_url, url_for("shop.detail", slug=product.slug))
 
 
 @wishlist_bp.route("/wishlist")
