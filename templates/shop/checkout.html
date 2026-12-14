@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{# Checkout — Figma 3.04 (desktop) / 6.06 (HP). Total di ringkasan hanya tampilan: server menghitung ulang saat pesanan dibuat. #}
+{% block title %}Checkout{% endblock %}
+
+{% macro _errors(f) -%}
+  {% if f.errors %}
+    <div id="{{ f.id }}-error" class="mt-1.5 space-y-1">
+      {% for err in f.errors %}
+        <p class="flex items-center gap-1.5 text-[13px] text-red-600">
+          <img src="{{ url_for('static', filename='icons/error.svg') }}" alt="" width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true">
+          {{ err }}
+        </p>
+      {% endfor %}
+    </div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro field(f, placeholder="", textarea=false, rows=2, autocomplete="") -%}
+<div>
+  {{ f.label(class="block text-sm font-semibold text-ink mb-1.5") }}
+  {% set kelas = "w-full rounded-xl border bg-white px-4 py-3 text-base text-ink placeholder:text-neutral-400 outline-none focus:border-ink "
+                 ~ ("border-red-600 bg-red-50" if f.errors else "border-neutral-300") %}
+  {% set extra = {"aria-invalid": "true", "aria-describedby": f.id ~ "-error"} if f.errors else {} %}
+  {% if textarea %}
+    {{ f(class=kelas ~ " resize-y", rows=rows, placeholder=placeholder, autocomplete=autocomplete or "off", **extra) }}
+  {% else %}
+    {{ f(class=kelas, placeholder=placeholder, autocomplete=autocomplete or "off", **extra) }}
+  {% endif %}
+  {{ _errors(f) }}
+</div>
+{%- endmacro %}
+
+{% macro step(n, label, state) -%}
+<li class="flex items-center gap-2">
+  <span class="flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold
+               {{ 'bg-ink text-white' if state in ('done', 'now') else 'border border-neutral-300 text-neutral-400' }}">
+    {{ '✓' if state == 'done' else n }}
+  </span>
+  <span class="font-display font-bold text-sm uppercase tracking-[0.7px] {{ 'text-ink' if state in ('done', 'now') else 'text-neutral-400' }}"
+        {{ 'aria-current="step"' | safe if state == 'now' }}>{{ label }}</span>
+</li>
+{%- endmacro %}
+
+{% block content %}
+<h1 class="font-display font-extrabold text-4xl md:text-5xl uppercase tracking-[0.75px] text-ink">Checkout</h1>
+<ol class="mt-4 mb-8 flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Langkah checkout">
+  {{ step(1, "Keranjang", "done") }}
+  <li class="hidden sm:block w-10 h-px bg-neutral-300" aria-hidden="true"></li>
+  {{ step(2, "Pengiriman", "now") }}
+  <li class="hidden sm:block w-10 h-px bg-neutral-300" aria-hidden="true"></li>
+  {{ step(3, "Pembayaran", "next") }}
+</ol>
+
+<form method="post" novalidate class="grid lg:grid-cols-[minmax(0,13fr)_minmax(0,7fr)] gap-6 lg:gap-8 items-start">
+  {{ form.csrf_token }}
+  <div class="space-y-6">
+    <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-alamat">
+      <h2 id="judul-alamat" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Alamat pengiriman</h2>
+      <div class="grid sm:grid-cols-2 gap-4">
+        {{ field(form.recipient_name, autocomplete="name") }}
+        {{ field(form.recipient_phone, "0812-3456-7890", autocomplete="tel") }}
+      </div>
+      <div class="mt-4 space-y-4">
+        {{ field(form.shipping_address, "Jalan, nomor, kelurahan, kota, kode pos", textarea=true, rows=2, autocomplete="street-address") }}
+        {{ field(form.note, "Contoh: titip di satpam", textarea=true, rows=2) }}
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-metode">
+      <h2 id="judul-metode" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Metode pembayaran</h2>
+      {% for option in form.method %}
+        <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-ink p-4 cursor-pointer">
+          {{ option(class="mt-1 w-4 h-4 accent-ink") }}
+          <span>
+            <span class="block text-base font-semibold text-ink">{{ option.label.text }}</span>
+            <span class="block mt-0.5 text-sm text-neutral-600">Upload bukti transfer setelah pesanan dibuat. Admin akan memverifikasi.</span>
+          </span>
+        </label>
+      {% endfor %}
+      {{ _errors(form.method) }}
+    </section>
+  </div>
+
+  <aside class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6 lg:sticky lg:top-24" aria-labelledby="judul-ringkasan">
+    <h2 id="judul-ringkasan" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink">Ringkasan pesanan</h2>
+    <ul class="mt-5 space-y-4">
+      {% for line in lines %}
+        <li class="flex gap-3">
+          <span class="shrink-0 w-12 h-12 rounded-lg border border-neutral-200 bg-white" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm text-ink leading-snug break-words">{{ line.product.name }}</p>
+            <p class="text-xs text-neutral-500">EU {{ line.size.size }} · ×{{ line.item.quantity }}</p>
+          </div>
+          <p class="text-sm text-ink whitespace-nowrap">{{ line.subtotal | rupiah }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+    <dl class="mt-5 space-y-3 border-t border-neutral-200 pt-5 text-sm">
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Subtotal</dt><dd class="text-ink whitespace-nowrap">{{ subtotal | rupiah }}</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Ongkos kirim</dt><dd class="text-ink font-medium text-right">Dikonfirmasi admin</dd></div>
+      <div class="flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-4">
+        <dt class="text-base font-semibold text-ink">Total bayar</dt>
+        <dd class="text-2xl font-bold text-ink whitespace-nowrap">{{ subtotal | rupiah }}</dd>
+      </div>
+    </dl>
+    <button class="mt-6 w-full h-[52px] inline-flex items-center justify-center gap-4 rounded-full bg-ink text-white font-display font-bold text-lg uppercase tracking-[0.9px] hover:bg-ink-muda active:bg-neutral-700">
+      <span>Buat pesanan</span>
+      <img src="{{ url_for('static', filename='icons/arrow.svg') }}" alt="" width="32" height="12" class="w-8 h-3" aria-hidden="true">
+    </button>
+    <p class="mt-3 text-xs leading-relaxed text-neutral-500">Stok dikunci saat pesanan dibuat. Total di atas dihitung ulang oleh server.</p>
+  </aside>
+</form>
+{% endblock %}

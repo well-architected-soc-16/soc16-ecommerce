@@ -205,3 +205,9 @@ Semua aset dari `/static` sendiri supaya CSP ketat (`default-src 'self'`) bisa d
 ## Saat menyelesaikan tugas
 
 Laporkan: daftar file yang berubah, apa yang sudah dicek, dan apa yang perlu diuji developer di PostgreSQL/browser.
+
+## Checkout & bukti bayar (#37)
+- Harga, jumlah, total selalu dihitung ulang server dari keranjang + `products.price`; stok dikurangi dalam satu transaksi dengan `product_sizes` dikunci `FOR UPDATE` (urut id).
+- Pesanan customer dicari dengan `order_number` **dan** `user_id` (pesanan orang lain = 404).
+- File bukti: hanya lewat `payments.save_proof` (cek isi dengan Pillow, simpan ulang tanpa EXIF, nama acak) ke `PAYMENT_UPLOAD_DIR` (default `instance/bukti-bayar`, tidak ikut git). Disajikan hanya lewat route admin `/admin/pembayaran/<id>/bukti`. Jangan pindahkan ke `static/`.
+- Uji yang menulis data memakai SQLite di memori lewat `create_app(test_config)` (lihat `tests/test_checkout.py`), bukan database dev.

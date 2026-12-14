@@ -94,10 +94,14 @@
       </div>
     </dl>
 
-    {# Checkout dibuat di issue berikutnya; juga nonaktif bila ada item bermasalah #}
-    <button disabled class="mt-6 w-full h-[52px] rounded-full bg-neutral-200 text-neutral-500 font-display font-bold text-lg uppercase tracking-[0.9px] cursor-not-allowed">
-      Lanjut ke checkout (segera hadir)
-    </button>
+    {# Nonaktif bila ada item bermasalah; stok & harga tetap dicek ulang di server saat pesanan dibuat #}
+    {% if has_problem %}
+      <button disabled class="mt-6 w-full h-[52px] rounded-full bg-neutral-200 text-neutral-500 font-display font-bold text-lg uppercase tracking-[0.9px] cursor-not-allowed">
+        Lanjut ke checkout
+      </button>
+    {% else %}
+      {{ link_button("Lanjut ke checkout", url_for('order.checkout'), "pill", arrow=true, extra="mt-6 w-full h-[52px] text-lg") }}
+    {% endif %}
     {% if has_problem %}
       <p class="mt-3 text-sm text-red-700">Perbaiki item yang ditandai merah sebelum checkout.</p>
     {% endif %}

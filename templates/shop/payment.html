@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{# Selesaikan pembayaran — Figma 3.05. Satu halaman untuk semua status pesanan:
+   pending_payment (upload / upload ulang setelah ditolak), awaiting_verification, paid dst., cancelled. #}
+{% from "components/misc.html" import status_badge %}
+{% block title %}Pembayaran {{ order.order_number }}{% endblock %}
+{% set payment = order.payment %}
+{% set rejected = payment and payment.status == 'rejected' %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+  <h1 class="font-display font-extrabold text-3xl md:text-4xl uppercase tracking-[0.75px] text-ink mb-6">
+    {{ 'Selesaikan pembayaran' if order.status == 'pending_payment' else 'Status pembayaran' }}
+  </h1>
+
+  <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6" aria-label="Ringkasan pesanan">
+    <dl class="space-y-3 text-sm">
+      <div class="flex items-center justify-between gap-4"><dt class="text-neutral-600">Nomor pesanan</dt><dd class="font-mono text-ink">{{ order.order_number }}</dd></div>
+      <div class="flex items-center justify-between gap-4"><dt class="text-neutral-600">Status</dt><dd>{{ status_badge(order.status) }}</dd></div>
+      <div class="flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-4">
+        <dt class="text-base font-semibold text-ink">Total transfer</dt>
+        <dd class="text-2xl sm:text-3xl font-bold text-ink whitespace-nowrap">{{ order.total_amount | rupiah }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  {% if order.status == 'pending_payment' %}
+    {% if rejected %}
+      <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+        <p class="font-semibold">Bukti sebelumnya ditolak admin.</p>
+        <p class="mt-1 break-words">Alasan: {{ payment.rejection_reason }}</p>
+        <p class="mt-1">Silakan upload ulang bukti yang benar.</p>
+      </div>
+    {% endif %}
+
+    <section class="mt-5 rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-rekening">
+      <h2 id="judul-rekening" class="font-display font-bold text-lg uppercase tracking-[0.6px] text-ink">Transfer ke</h2>
+      <p class="mt-3 font-mono text-lg text-ink">
+        {% if bank.name and bank.account %}{{ bank.name }} · {{ bank.account }}{% else %}Bank ••• · 000 0000 000{% endif %}
+      </p>
+      <p class="mt-1 text-sm text-neutral-500">a.n. {{ bank.holder }}{% if not (bank.name and bank.account) %} (nomor rekening diisi nanti){% endif %}</p>
+    </section>
+
+    <form method="post" enctype="multipart/form-data" class="mt-5" novalidate>
+      {{ form.csrf_token }}
+      <label class="relative flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-neutral-300 bg-neutral-50 px-6 py-10 text-center cursor-pointer
+                    hover:border-ink focus-within:border-ink">
+        <img src="{{ url_for('static', filename='icons/upload.svg') }}" alt="" width="28" height="28" class="w-7 h-7" aria-hidden="true">
+        <span class="font-display font-bold text-base uppercase tracking-[0.7px] text-ink">Pilih file bukti transfer</span>
+        <span class="text-sm text-neutral-500" data-file-name>atau seret ke sini · JPG/PNG, maks. 2 MB</span>
+        {{ form.proof(class="absolute inset-0 w-full h-full opacity-0 cursor-pointer", accept="image/jpeg,image/png", **{"data-file-input": ""}) }}
+      </label>
+      <button class="mt-5 w-full h-[52px] rounded-full bg-ink text-white font-display font-bold text-lg uppercase tracking-[0.9px] hover:bg-ink-muda active:bg-neutral-700">
+        {{ 'Kirim ulang bukti bayar' if rejected else 'Kirim bukti bayar' }}
+      </button>
+    </form>
+    <p class="mt-4 text-sm leading-relaxed text-neutral-500">
+      Bukti akan dicek admin. Status pesanan berubah menjadi “Dibayar” setelah diverifikasi. Simpan alamat halaman ini untuk upload ulang.
+    </p>
+
+    <details class="mt-8 border-t border-neutral-200 pt-4">
+      <summary class="cursor-pointer text-sm text-red-700 underline underline-offset-2">Batalkan pesanan</summary>
+      <form method="post" action="{{ url_for('order.cancel', order_number=order.order_number) }}" class="mt-3 rounded-xl border border-red-200 bg-red-50 p-4">
+        {{ cancel_form.csrf_token }}
+        <p class="text-sm text-red-800">Pesanan dibatalkan dan stok dikembalikan. Tindakan ini tidak bisa diurungkan.</p>
+        <button class="mt-3 rounded-full bg-red-700 px-5 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-red-800">Ya, batalkan pesanan</button>
+      </form>
+    </details>
+
+  {% elif order.status == 'awaiting_verification' %}
+    <div class="mt-5 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+      <p class="font-semibold text-ink">Bukti bayar sedang diperiksa admin.</p>
+      <p class="mt-1 text-sm text-neutral-600">Dikirim {{ payment.uploaded_at | wib }} WIB. Status berubah menjadi “Dibayar” setelah diverifikasi.</p>
+    </div>
+  {% elif order.status == 'cancelled' %}
+    <div class="mt-5 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+      <p class="font-semibold text-ink">Pesanan dibatalkan.</p>
+      <p class="mt-1 text-sm text-neutral-600">{{ order.cancel_reason or '' }}{% if order.cancelled_at %} · {{ order.cancelled_at | wib }} WIB{% endif %}</p>
+    </div>
+  {% else %}
+    <div class="mt-5 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+      <p class="font-semibold text-ink">Pembayaran diterima.</p>
+      <p class="mt-1 text-sm text-neutral-600">Diverifikasi {{ (payment.verified_at if payment else order.paid_at) | wib }} WIB. Pesanan akan diproses.</p>
+    </div>
+  {% endif %}
+
+  <p class="mt-8"><a href="{{ url_for('shop.catalog') }}" class="text-sm text-ink underline underline-offset-2">← Lanjut belanja</a></p>
+</div>
+<script src="{{ url_for('static', filename='js/upload.js') }}" defer></script>
+{% endblock %}
