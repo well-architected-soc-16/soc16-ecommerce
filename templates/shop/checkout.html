@@ -68,15 +68,21 @@
 
     <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-metode">
       <h2 id="judul-metode" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Metode pembayaran</h2>
+      {% set method_notes = {
+        "bank_transfer": "Upload bukti transfer setelah pesanan dibuat. Admin akan memverifikasi.",
+        "midtrans": "VA bank, QRIS, e-wallet lewat Midtrans (mode Sandbox: simulasi, tanpa uang sungguhan). Status otomatis dari Midtrans.",
+      } %}
+      <div class="space-y-3">
       {% for option in form.method %}
-        <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-ink p-4 cursor-pointer">
+        <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-neutral-300 p-4 cursor-pointer has-[:checked]:border-ink">
           {{ option(class="mt-1 w-4 h-4 accent-ink") }}
           <span>
             <span class="block text-base font-semibold text-ink">{{ option.label.text }}</span>
-            <span class="block mt-0.5 text-sm text-neutral-600">Upload bukti transfer setelah pesanan dibuat. Admin akan memverifikasi.</span>
+            <span class="block mt-0.5 text-sm text-neutral-600">{{ method_notes.get(option.data, "") }}</span>
           </span>
         </label>
       {% endfor %}
+      </div>
       {{ _errors(form.method) }}
     </section>
   </div>

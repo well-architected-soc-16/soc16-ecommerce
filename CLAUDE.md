@@ -211,3 +211,9 @@ Laporkan: daftar file yang berubah, apa yang sudah dicek, dan apa yang perlu diu
 - Pesanan customer dicari dengan `order_number` **dan** `user_id` (pesanan orang lain = 404).
 - File bukti: hanya lewat `payments.save_proof` (cek isi dengan Pillow, simpan ulang tanpa EXIF, nama acak) ke `PAYMENT_UPLOAD_DIR` (default `instance/bukti-bayar`, tidak ikut git). Disajikan hanya lewat route admin `/admin/pembayaran/<id>/bukti`. Jangan pindahkan ke `static/`.
 - Uji yang menulis data memakai SQLite di memori lewat `create_app(test_config)` (lihat `tests/test_checkout.py`), bukan database dev.
+
+## Midtrans Snap Sandbox (#54)
+- Semua panggilan lewat `midtrans_gateway.py` (hanya Sandbox, timeout 15 dtk, error Midtrans hanya ke log). Jangan panggil `midtransclient` langsung dari route.
+- Nominal/item ke Midtrans selalu dari `orders`/`order_items`; status "lunas" hanya dari jawaban server Midtrans + `matches_order` (order_id & nominal). Callback popup Snap di browser tidak dipercaya.
+- CSP longgar HANYA di halaman bayar pesanan Midtrans (`MIDTRANS_CSP` di `routes/checkout.py`), terbatas domain `*.sandbox.midtrans.com`; halaman lain tetap CSP ketat.
+- `MIDTRANS_SERVER_KEY` rahasia: hanya di `.env`. Uji memakai `FakeSnap` (tests/test_midtrans.py), tanpa internet.

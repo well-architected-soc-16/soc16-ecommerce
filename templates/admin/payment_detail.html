@@ -18,6 +18,27 @@
 <p class="mt-1 text-base text-neutral-600">{{ order.order_number }} · {{ order.user.name }} · diunggah {{ payment.uploaded_at | wib }}</p>
 
 <div class="mt-6 grid lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+  {% if payment.method == 'midtrans' %}
+  <section class="rounded-2xl border-[1.5px] border-[#111] bg-white" aria-labelledby="judul-midtrans">
+    <div class="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
+      <h2 id="judul-midtrans" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-[#111]">Midtrans Sandbox</h2>
+      <span class="rounded-full border border-amber-500 px-2.5 py-0.5 text-xs font-semibold uppercase text-amber-700">Otomatis</span>
+    </div>
+    <dl class="p-5 space-y-3 text-sm">
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Status Midtrans</dt><dd class="font-mono">{{ payment.gateway_status or 'belum ada transaksi' }}</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Metode</dt><dd>{{ payment.gateway_payment_type or '-' }}</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">ID transaksi</dt><dd class="font-mono break-all text-right">{{ payment.gateway_transaction_id or '-' }}</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Dicek terakhir</dt><dd>{{ payment.gateway_checked_at | wib }}</dd></div>
+    </dl>
+    {% if payment.status == 'pending' %}
+    <form method="post" action="{{ url_for('admin.payment_midtrans_check', payment_id=payment.id) }}" class="px-5 pb-5">
+      {{ verify_form.csrf_token }}
+      <button class="rounded-full border-[1.5px] border-[#111] px-5 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] hover:bg-neutral-100">Cek status ke Midtrans</button>
+    </form>
+    {% endif %}
+    <p class="px-5 pb-5 text-xs text-neutral-500">Pembayaran Midtrans diputuskan dari jawaban server Midtrans (nominal &amp; nomor pesanan dicocokkan), bukan oleh admin.</p>
+  </section>
+  {% else %}
   <section class="rounded-2xl border-[1.5px] border-[#111] bg-white" aria-labelledby="judul-bukti">
     <div class="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
       <h2 id="judul-bukti" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-[#111]">Bukti transfer</h2>
@@ -35,6 +56,7 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   <div class="space-y-6">
     <section class="rounded-2xl border-[1.5px] border-[#111] bg-white" aria-labelledby="judul-rincian">

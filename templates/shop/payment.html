@@ -23,7 +23,51 @@
     </dl>
   </section>
 
-  {% if order.status == 'pending_payment' %}
+  {% if order.status == 'pending_payment' and is_midtrans %}
+    {# ---------- Midtrans Snap Sandbox (#54) ---------- #}
+    <section class="mt-5 rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-midtrans">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="judul-midtrans" class="font-display font-bold text-lg uppercase tracking-[0.6px] text-ink">Bayar otomatis</h2>
+        <span class="rounded-full border border-amber-500 px-2.5 py-0.5 text-xs font-semibold uppercase text-amber-700">Sandbox</span>
+      </div>
+      <p class="mt-2 text-sm text-neutral-600">Pilih VA bank, QRIS, atau e-wallet di jendela Midtrans. Mode Sandbox: simulasi, tidak ada uang sungguhan.
+        Bayar lewat <span class="font-mono">simulator.sandbox.midtrans.com</span>, lalu tekan <b>Cek status pembayaran</b>.</p>
+      {% if payment.gateway_status %}
+        <p class="mt-3 text-sm text-ink">Status terakhir di Midtrans: <span class="font-mono">{{ payment.gateway_status }}</span>
+          {% if payment.gateway_payment_type %}· {{ payment.gateway_payment_type }}{% endif %}
+          {% if payment.gateway_checked_at %}<span class="text-neutral-500">({{ payment.gateway_checked_at | wib }} WIB)</span>{% endif %}</p>
+      {% endif %}
+
+      {% if midtrans_ready %}
+        <button type="button" data-snap-pay data-token-url="{{ url_for('order.midtrans_token', order_number=order.order_number) }}"
+                data-csrf="{{ csrf_token() }}"
+                class="mt-5 w-full h-[52px] rounded-full bg-ink text-white font-display font-bold text-lg uppercase tracking-[0.9px] hover:bg-ink-muda active:bg-neutral-700 disabled:opacity-50">
+          Bayar sekarang
+        </button>
+        <p class="mt-2 text-xs text-red-700" data-snap-error hidden></p>
+      {% else %}
+        <p class="mt-4 rounded-xl bg-neutral-100 p-3 text-sm text-neutral-600">Pembayaran Midtrans sedang tidak tersedia. Hubungi admin.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('order.midtrans_check', order_number=order.order_number) }}" class="mt-3" data-snap-check>
+        {{ cancel_form.csrf_token }}
+        <button class="w-full h-[48px] rounded-full border-[1.5px] border-ink font-display font-bold text-base uppercase tracking-[0.8px] text-ink hover:bg-neutral-100">
+          Cek status pembayaran
+        </button>
+      </form>
+      <p class="mt-3 text-xs text-neutral-500">Status hanya diambil dari server Midtrans, bukan dari jendela pembayaran. Transaksi kedaluwarsa {{ expiry_minutes }} menit setelah tombol bayar ditekan.</p>
+    </section>
+
+    <details class="mt-8 border-t border-neutral-200 pt-4">
+      <summary class="cursor-pointer text-sm text-red-700 underline underline-offset-2">Batalkan pesanan</summary>
+      <form method="post" action="{{ url_for('order.cancel', order_number=order.order_number) }}" class="mt-3 rounded-xl border border-red-200 bg-red-50 p-4">
+        {{ cancel_form.csrf_token }}
+        <p class="text-sm text-red-800">Pesanan dibatalkan dan stok dikembalikan. Tindakan ini tidak bisa diurungkan.</p>
+        <button class="mt-3 rounded-full bg-red-700 px-5 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-red-800">Ya, batalkan pesanan</button>
+      </form>
+    </details>
+
+  {% elif order.status == 'pending_payment' %}
     {% if rejected %}
       <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
         <p class="font-semibold">Bukti sebelumnya ditolak admin.</p>
@@ -85,5 +129,10 @@
 
   <p class="mt-8"><a href="{{ url_for('shop.catalog') }}" class="text-sm text-ink underline underline-offset-2">← Lanjut belanja</a></p>
 </div>
+{% if is_midtrans and midtrans_ready %}
+<script src="{{ snap_js }}" data-client-key="{{ client_key }}" defer></script>
+<script src="{{ url_for('static', filename='js/midtrans.js') }}" defer></script>
+{% else %}
 <script src="{{ url_for('static', filename='js/upload.js') }}" defer></script>
+{% endif %}
 {% endblock %}

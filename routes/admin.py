@@ -47,7 +47,9 @@ def dashboard():
             .join(stock_per_product, stock_per_product.c.product_id == Product.id)
             .where(Product.is_active.is_(True), stock_per_product.c.total == 0)
         ),
-        "payments_pending": count(db.select(db.func.count(Payment.id)).where(Payment.status == "pending")),
+        "payments_pending": count(
+            db.select(db.func.count(Payment.id)).where(Payment.status == "pending", Payment.method != "midtrans")
+        ),
         "failed_logins_24h": count(
             db.select(db.func.count(AuditLog.id)).where(
                 AuditLog.event == "login_failed",

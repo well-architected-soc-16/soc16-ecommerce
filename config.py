@@ -35,5 +35,10 @@ class Config:
     BANK_ACCOUNT = os.environ.get("BANK_ACCOUNT", "")
     BANK_HOLDER = os.environ.get("BANK_HOLDER", "Pururuna")
 
+    # Midtrans Snap SANDBOX (#54, Modul 10). Kosong = metode "Bayar otomatis" tidak ditampilkan.
+    # Server Key rahasia: hanya di .env (jangan commit/log/screenshot). Izin minimal: Snap Write, Core API Read.
+    MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
+    MIDTRANS_CLIENT_KEY = os.environ.get("MIDTRANS_CLIENT_KEY", "")
+
     # Catatan Num WhatsApp toko (harus 62xxx). if Kosong = tombol WA tidak ditampilkan.
     WA_TOKO = os.environ.get("WA_TOKO", "")

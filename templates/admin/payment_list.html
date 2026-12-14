@@ -41,8 +41,12 @@
     {% set late = p.id in late_ids %}
     <tr class="border-t border-neutral-200 {{ 'bg-amber-50' if late }}">
       <td class="p-3">
-        <img src="{{ url_for('admin.payment_proof', payment_id=p.id) }}" alt="" width="40" height="48" loading="lazy"
-             class="w-10 h-12 rounded-lg border border-neutral-200 bg-neutral-100 object-cover">
+        {% if p.method == 'midtrans' %}
+          <span class="inline-flex rounded-full border border-amber-500 px-2 py-0.5 text-[11px] font-semibold uppercase text-amber-700">Midtrans</span>
+        {% else %}
+          <img src="{{ url_for('admin.payment_proof', payment_id=p.id) }}" alt="" width="40" height="48" loading="lazy"
+               class="w-10 h-12 rounded-lg border border-neutral-200 bg-neutral-100 object-cover">
+        {% endif %}
       </td>
       <td class="p-3 font-mono">{{ p.order.order_number }}</td>
       <td class="p-3">
@@ -56,6 +60,7 @@
       </td>
       {% if tab != 'menunggu' %}
         <td class="p-3 text-xs text-neutral-600">
+          {% if p.method == 'midtrans' %}<span class="font-mono">{{ p.gateway_status or 'belum dibayar' }}</span> · {% endif %}
           {{ p.verified_at | wib }}{% if p.rejection_reason %}<br><span class="text-red-700 break-words">{{ p.rejection_reason }}</span>{% endif %}
         </td>
       {% endif %}
