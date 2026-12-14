@@ -15,6 +15,7 @@ os.environ["SECRET_KEY"] = "kunci-khusus-uji-bukan-rahasia"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 os.environ["AUDIT_LOG_PATH"] = os.path.join(tempfile.gettempdir(), "pururuna-test-audit.log")
 os.environ["TRUST_PROXY"] = "0"
+os.environ["SESSION_COOKIE_SECURE"] = "0"
 
 from app import create_app  # noqa: E402
 

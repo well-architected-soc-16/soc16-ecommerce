@@ -115,6 +115,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - **Halaman error** (404/403/500) tidak menampilkan stack trace.
 - **Jangan hardcode rahasia atau data pribadi** (nomor HP, password, key) di kode. Semua lewat `.env`.
 - `TRUST_PROXY=1` hanya kalau berjalan di belakang Nginx (ProxyFix untuk IP asli di audit log).
+- `SESSION_COOKIE_SECURE=1` di server (HTTPS); di laptop tetap `0` supaya login lewat `http://127.0.0.1` masih jalan.
 
 ## Audit log
 
