@@ -108,7 +108,7 @@ def test_token_nominal_dari_server_dan_dipakai_ulang(mt):
     # CSP dipecah per direktif; sumber dicek sebagai item utuh (bukan potongan teks)
     csp = dict(part.strip().split(" ", 1) for part in page.headers["Content-Security-Policy"].split(";"))
     assert csp["script-src"].split() == ["'self'", "https://app.sandbox.midtrans.com"]
-    assert "https://app.sandbox.midtrans.com" in csp["frame-src"].split()
+    assert csp["frame-src"].split() == ["https://app.sandbox.midtrans.com", "https://api.sandbox.midtrans.com"]
     assert all("unsafe-inline" not in value for value in csp.values())
     assert "SB-Mid-server" not in page.get_data(as_text=True)
 
