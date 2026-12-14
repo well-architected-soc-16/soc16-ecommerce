@@ -15,6 +15,9 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    # Secure: cookie sesi hanya dikirim lewat HTTPS. Wajib 1 di server (di belakang Nginx TLS);
+    # 0 di laptop karena flask run memakai http://127.0.0.1.
+    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
     AUDIT_LOG_PATH = os.environ.get("AUDIT_LOG_PATH", "logs/audit.log")
     TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
