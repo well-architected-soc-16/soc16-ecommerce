@@ -30,8 +30,7 @@
     {% if g.user.is_admin %}
       <a href="{{ url_for('admin.dashboard') }}" class="{{ item }}">Dashboard admin</a>
     {% else %}
-      {# Rute pesanan belum ada (fitur 7) #}
-      <span class="block px-3 py-2 rounded-lg text-sm text-neutral-400 cursor-not-allowed" aria-disabled="true">Pesanan saya <span class="text-xs">(segera hadir)</span></span>
+      <a href="{{ url_for('order.list_orders') }}" class="{{ item }}">Pesanan saya</a>
       <a href="{{ url_for('wishlist.index') }}" class="{{ item }}">Wishlist saya</a>
     {% endif %}
 
