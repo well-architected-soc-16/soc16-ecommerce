@@ -76,7 +76,9 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - **`reviews`**: satu ulasan per user per produk (UNIQUE), `rating` CHECK 1–5, `comment` maks 1000 (validasi form),
   `order_id` SET NULL, `size` snapshot. Hanya pembeli dengan pesanan `completed` (Figma 3.01).
   **`review_photos`**: maks 3 per ulasan (form), `filename` UNIQUE, aturan upload sama dengan bukti bayar. **`wishlist_items`**: UNIQUE (user, produk). Keduanya CASCADE ke user & produk; relasi ORM
-  hanya dari sisi anak. Wishlist sudah jalan (#34); form tulis ulasan belum (detail baru menampilkan ulasan).
+  hanya dari sisi anak. Wishlist sudah jalan (#34). Ulasan (#70): tulis (`POST /produk/<slug>/ulasan`),
+  ubah/hapus milik sendiri (`/ulasan/<id>/ubah|hapus`, id + user_id, lainnya 404), foto disajikan `/ulasan/foto/<nama>`
+  (hanya yang tercatat & produk aktif), file di `REVIEW_UPLOAD_DIR` (default `instance/foto-ulasan`), maks 1600 px, tanpa EXIF.
 - **Migrasi yang menambah CHECK ke tabel lama ditulis manual** (autogenerate tidak mendeteksinya); ubah data lama
   **sebelum** CHECK dibuat.
 
@@ -142,6 +144,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
   Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
   tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+  Ulasan (#70): `review_created`, `review_updated`, `review_deleted` (`product_id`, `review_id`, `rating`, `photos`).
 - **Akun admin lain** tidak bisa dinonaktifkan/diaktifkan/dihapus dari web (403, least privilege), hanya buka kunci;
   pakai `flask nonaktifkan-admin <email>` / `flask aktifkan-admin <email>` di server (admin aktif terakhir ditolak).
 - Nilai `reason`: `wrong_password`, `unknown_email`, `account_locked`, `account_inactive`, `email_taken`.
@@ -164,7 +167,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   Tampil sesuai Figma; ubah/hapus kalau kebijakan berbeda.
 - Tombol "Lanjut ke checkout" di keranjang masih nonaktif "(segera hadir)" sampai checkout dibuat.
 - Tautan "Panduan ukuran" dan halaman kebijakan masih `#`.
-- Foto produk & foto ulasan belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu.
+- Foto produk belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu. Foto ulasan sudah (#70).
 
 ## Perintah
 
