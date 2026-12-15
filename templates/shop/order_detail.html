@@ -69,7 +69,7 @@
     </div>
     <dl class="mt-4 space-y-2 text-sm">
       <div class="flex justify-between"><dt class="text-neutral-600">Subtotal</dt><dd>{{ order.subtotal | rupiah }}</dd></div>
-      <div class="flex justify-between"><dt class="text-neutral-600">Ongkos kirim</dt><dd>{{ order.shipping_cost | rupiah if order.shipping_cost else 'Dikonfirmasi admin' }}</dd></div>
+      <div class="flex justify-between"><dt class="text-neutral-600">Ongkos kirim</dt><dd>{{ order.shipping_cost | rupiah if order.shipping_cost else ('Gratis' if order.courier else 'Dikonfirmasi admin') }}</dd></div>
       <div class="flex items-baseline justify-between border-t border-neutral-200 pt-3"><dt class="text-base font-semibold text-ink">Total</dt><dd class="text-2xl font-bold text-ink">{{ order.total_amount | rupiah }}</dd></div>
     </dl>
     <p class="mt-3 text-xs text-neutral-500">Nama &amp; harga produk disimpan saat checkout, jadi tidak berubah walau harga produk diubah.</p>
@@ -82,6 +82,24 @@
       <p class="mt-1 text-sm text-neutral-600 whitespace-pre-line break-words">{{ order.shipping_address }}</p>
       {% if order.note %}<p class="mt-3 text-xs text-neutral-500 break-words">Catatan: {{ order.note }}</p>{% endif %}
     </section>
+
+    {% set ship = SHIPPING_METHODS.get(order.courier) %}
+    {% if ship %}
+    <section class="{{ card }}" aria-labelledby="judul-kirim">
+      <h2 id="judul-kirim" class="{{ h2 }}">Pengiriman</h2>
+      <dl class="mt-3 space-y-2 text-sm">
+        <div class="flex justify-between gap-4"><dt class="text-neutral-600">Kurir</dt><dd class="text-right font-semibold text-ink">{{ ship.label }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-neutral-600">Estimasi</dt><dd>{{ ship.eta }}</dd></div>
+        {% if order.tracking_number %}
+          <div class="flex justify-between gap-4"><dt class="text-neutral-600">No. resi</dt><dd class="font-mono font-semibold text-ink break-all text-right">{{ order.tracking_number }}</dd></div>
+        {% elif order.shipped_at %}
+          <div class="flex justify-between gap-4"><dt class="text-neutral-600">No. resi</dt><dd class="text-right">Diantar kurir toko</dd></div>
+        {% else %}
+          <p class="text-xs text-neutral-500">{{ 'No. resi muncul di sini setelah pesanan dikirim.' if ship.tracking else 'Diantar kurir toko setelah pembayaran diterima.' }}</p>
+        {% endif %}
+      </dl>
+    </section>
+    {% endif %}
 
     <section class="{{ card }}" aria-labelledby="judul-bayar">
       <h2 id="judul-bayar" class="{{ h2 }}">Pembayaran</h2>

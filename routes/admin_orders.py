@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 from audit import catat
 from extensions import db
 from forms.checkout import AdminCancelOrderForm, OrderStatusForm
-from models import Order, OrderItem, Payment, User, now_utc
+from models import SHIPPING_METHODS, Order, OrderItem, Payment, User, now_utc
 from routes.admin import admin_bp
 from routes.checkout import _midtrans_cancel_blocked, restock_and_cancel
 
@@ -122,14 +122,20 @@ def order_detail(order_number):
         can_cancel=order.status in CANCELLABLE,
         flow=FLOW,
         history=_history(order),
+        shipping=SHIPPING_METHODS.get(order.courier),
     )
 
 
 @admin_bp.route("/pesanan/<order_number>/status", methods=["POST"])
 def order_status(order_number):
     form = OrderStatusForm()
+    back = url_for("admin.order_detail", order_number=order_number)
     if not form.validate_on_submit():
-        abort(400)
+        if not form.next_status.data:
+            abort(400)
+        for err in form.tracking_number.errors:  # format resi salah
+            flash(err, "error")
+        return redirect(back)
     wanted = form.next_status.data
     order = _order(order_number, lock=True)
     old = order.status
@@ -137,12 +143,23 @@ def order_status(order_number):
         db.session.rollback()
         catat("order_status_rejected", user=g.user, order_number=order.order_number, status_from=old, status_to=wanted[:30])
         flash("Status tidak bisa diubah ke sana. Status hanya maju satu langkah: Dibayar → Dikirim → Selesai.", "error")
-        return redirect(url_for("admin.order_detail", order_number=order.order_number))
+        return redirect(back)
+
+    detail = {}
+    if wanted == "shipped":
+        tracking = form.tracking_number.data or None
+        method = SHIPPING_METHODS.get(order.courier)
+        if method and method["tracking"] and not tracking:
+            db.session.rollback()
+            flash(f"Isi no. resi {method['label']} sebelum menandai Dikirim.", "error")
+            return redirect(back)
+        order.tracking_number = tracking
+        detail = {"courier": order.courier, "tracking_number": tracking}
 
     order.status = wanted
     setattr(order, TIME_FIELD[wanted], now_utc())
     db.session.commit()
-    catat("order_status_changed", user=g.user, order_number=order.order_number, status_from=old, status_to=wanted)
+    catat("order_status_changed", user=g.user, order_number=order.order_number, status_from=old, status_to=wanted, **detail)
     label = "Dikirim" if wanted == "shipped" else "Selesai"
     flash(f"Status {order.order_number} diubah ke {label}.", "success")
     return redirect(url_for("admin.order_detail", order_number=order.order_number))

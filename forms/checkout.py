@@ -3,6 +3,8 @@ from flask_wtf.file import FileField, FileRequired
 from wtforms import RadioField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, Regexp
 
+from models import SHIPPING_METHODS, TRACKING_PATTERN
+
 
 class CheckoutForm(FlaskForm):
     """Figma 3.04. Harga, jumlah, dan total TIDAK ada di form: dihitung ulang server dari keranjang."""
@@ -22,6 +24,13 @@ class CheckoutForm(FlaskForm):
         validators=[DataRequired(message="Alamat wajib diisi."), Length(min=10, max=500, message="Alamat 10–500 karakter")],
     )
     note = TextAreaField("Catatan untuk penjual (opsional)", validators=[Optional(), Length(max=500)])
+    # Kurir (#62): whitelist dari SHIPPING_METHODS; ongkirnya diambil server dari tabel yang sama, bukan dari form
+    courier = RadioField(
+        "Kurir",
+        choices=[(key, m["label"]) for key, m in SHIPPING_METHODS.items()],
+        default="store",
+        validators=[DataRequired(message="Pilih kurir.")],
+    )
     # Pilihan diisi route: transfer bank selalu ada, Midtrans hanya bila kuncinya diisi (#54).
     # Whitelist tetap dicek WTForms (nilai lain ditolak "Not a valid choice").
     method = RadioField(
@@ -58,6 +67,12 @@ class RejectPaymentForm(FlaskForm):
 class OrderStatusForm(FlaskForm):
     """Figma 4.03 "Ubah status". Nilai dicek ulang di server (hanya satu langkah maju dari status sekarang)."""
     next_status = StringField("Status berikutnya", validators=[DataRequired(), Length(max=30)])
+    # Wajib untuk kurir ekspedisi saat status -> shipped (dicek di route); disimpan huruf besar tanpa spasi
+    tracking_number = StringField(
+        "No. resi",
+        filters=[lambda v: "".join(v.split()).upper() if v else v],
+        validators=[Optional(), Regexp(TRACKING_PATTERN, message="No. resi 8–30 karakter: huruf, angka, atau strip.")],
+    )
     submit = SubmitField("Simpan status")
 
 

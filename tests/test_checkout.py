@@ -62,7 +62,7 @@ def _jpeg(exif=False, size=(400, 300)):
 
 
 ADDRESS = {"recipient_name": "Budi", "recipient_phone": "0812-3456-7890",
-           "shipping_address": "Jl. Ahmad Yani No. 1, Batam", "method": "bank_transfer"}
+           "shipping_address": "Jl. Ahmad Yani No. 1, Batam", "method": "bank_transfer", "courier": "store"}
 
 
 def _order(app, client, size_id, qty=2, extra=None):
