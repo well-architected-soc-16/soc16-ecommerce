@@ -9,6 +9,7 @@
   <script src="{{ url_for('static', filename='js/email-saran.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/menu.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/lebar.js') }}" defer></script>
+  {% if request.method == "POST" %}<script src="{{ url_for('static', filename='js/tanpa-kirim-ulang.js') }}"></script>{% endif %}
 </head>
 <body class="bg-white min-h-screen flex flex-col text-ink font-sans">
 
