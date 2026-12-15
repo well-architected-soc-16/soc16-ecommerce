@@ -97,3 +97,20 @@
   {% set text, style = STATUS_MAP.get(value, (value, "muted")) %}
   <span class="inline-flex items-center rounded-full border px-2.5 py-[3px] font-display font-bold text-xs uppercase tracking-[0.6px] whitespace-nowrap {{ _STYLE[style] }}">{{ text }}</span>
 {%- endmacro %}
+
+{# Tag status pesanan di halaman admin — Figma 4.02/4.03 (warna per status, teks Barlow Medium) #}
+{% set _ORDER_TAG = {
+  "pending_payment":       ("Menunggu bayar", "bg-white border-[#111] text-[#111]"),
+  "awaiting_verification": ("Menunggu verifikasi", "bg-amber-50 border-amber-700 text-amber-700"),
+  "paid":                  ("Dibayar", "bg-green-50 border-green-700 text-green-700"),
+  "shipped":               ("Dikirim", "bg-neutral-100 border-neutral-400 text-neutral-600"),
+  "completed":             ("Selesai", "bg-[#111] border-[#111] text-white"),
+  "cancelled":             ("Dibatalkan", "bg-red-50 border-red-700 text-red-700"),
+  "pending":               ("Menunggu verifikasi", "bg-amber-50 border-amber-700 text-amber-700"),
+  "verified":              ("Terverifikasi", "bg-green-50 border-green-700 text-green-700"),
+  "rejected":              ("Ditolak", "bg-red-50 border-red-700 text-red-700"),
+} %}
+{% macro order_tag(value, extra="") -%}
+  {% set text, style = _ORDER_TAG.get(value, (value, "bg-white border-neutral-400 text-neutral-600")) %}
+  <span class="inline-flex items-center rounded-full border-[1.2px] px-2.5 py-0.5 text-[13px] leading-[17px] font-medium whitespace-nowrap {{ style }} {{ extra }}">{{ text }}</span>
+{%- endmacro %}
