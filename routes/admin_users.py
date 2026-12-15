@@ -2,7 +2,9 @@
 
 Semua route memakai admin_bp, jadi ikut dijaga require_admin (customer -> 403 + access_denied).
 Aksi mengubah data hanya POST + CSRF. Baris user dikunci (FOR UPDATE) dan keadaannya dicek ulang.
-Admin tidak bisa menonaktifkan / menghapus akunnya sendiri.
+Admin tidak bisa menonaktifkan / menghapus akunnya sendiri, dan juga tidak bisa menonaktifkan / mengaktifkan /
+menghapus akun ADMIN lain dari web (least privilege: satu akun admin yang dibobol tidak bisa mengunci admin lain).
+Akun admin hanya diubah lewat CLI server (`flask nonaktifkan-admin` / `flask aktifkan-admin`). Buka kunci tetap boleh.
 Hapus akun = anonimisasi (CLAUDE.md): baris user & pesanannya tetap ada untuk laporan transaksi,
 data pribadi dikosongkan, keranjang + buku alamat + wishlist dihapus, akun tidak bisa login lagi.
 Audit log tidak menyimpan data pribadi korban, cukup id & role.
@@ -88,6 +90,14 @@ def _not_self(user, action):
     return True
 
 
+def _not_admin_target(user, action):
+    """Akun admin lain tidak boleh dinonaktifkan/diaktifkan/dihapus lewat web -> 403 + audit."""
+    if user.is_admin:
+        db.session.rollback()
+        catat("user_action_rejected", user=g.user, action=action, reason="target_admin", target_user_id=user.id)
+        abort(403)
+
+
 @admin_bp.route("/user")
 def user_list():
     tab = request.args.get("status", "semua")
@@ -131,6 +141,8 @@ def user_list():
 def user_deactivate(user_id):
     _check_form()
     user = _user(user_id, lock=True)
+    if user.id != g.user.id:
+        _not_admin_target(user, "deactivate")
     if not _not_self(user, "deactivate"):
         return _back()
     if user.is_active:
@@ -148,6 +160,8 @@ def user_deactivate(user_id):
 def user_activate(user_id):
     _check_form()
     user = _user(user_id, lock=True)
+    if user.id != g.user.id:
+        _not_admin_target(user, "activate")
     if not user.is_active:
         user.is_active = True
         db.session.commit()
@@ -189,6 +203,7 @@ def user_delete(user_id):
         abort(400)
     if not _not_self(user, "delete"):
         return redirect(url_for("admin.user_list"))
+    _not_admin_target(user, "delete")
 
     role = user.role
     user.email = f"deleted-{user.id}{DELETED_DOMAIN}"

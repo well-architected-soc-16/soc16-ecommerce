@@ -84,6 +84,11 @@
       <td class="px-4 py-3 text-sm text-neutral-600 whitespace-nowrap">{{ u.last_login_at | tanggal if u.last_login_at else 'Belum pernah' }}</td>
       <td class="px-4 py-3">
         {% if me %}<span class="text-neutral-400" title="Tidak bisa mengubah akun sendiri">—</span>
+        {% elif u.is_admin %}
+          <div class="flex items-center gap-1.5">
+            {% if st == 'locked' or u.failed_login_count %}{{ action('admin.user_unlock', u, 'unlock.svg', 'Buka kunci') }}{% endif %}
+            <span class="text-xs text-neutral-500" title="Akun admin hanya diubah lewat CLI server">via CLI server</span>
+          </div>
         {% else %}
           <div class="flex items-center gap-1.5">
             {% if st == 'locked' or u.failed_login_count %}{{ action('admin.user_unlock', u, 'unlock.svg', 'Buka kunci') }}{% endif %}
@@ -103,7 +108,8 @@
 </table>
 </div>
 <p class="mt-2.5 text-[13px] text-neutral-500">
-  Admin tidak bisa menonaktifkan atau menghapus akunnya sendiri. Semua perubahan tercatat di audit log
+  Admin tidak bisa menonaktifkan atau menghapus akunnya sendiri maupun akun admin lain (hanya buka kunci); akun admin
+  diubah lewat CLI server (<span class="font-mono">flask nonaktifkan-admin</span>). Semua perubahan tercatat di audit log
   (<span class="font-mono">user_deactivated</span>, <span class="font-mono">user_unlocked</span>, <span class="font-mono">user_deleted</span>).
 </p>
 

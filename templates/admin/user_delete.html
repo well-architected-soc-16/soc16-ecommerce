@@ -22,8 +22,9 @@
     </div>
   </div>
 
-  {% if is_self %}
-    <p class="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">Kamu tidak bisa menghapus akunmu sendiri.</p>
+  {% if is_self or target.is_admin %}
+    <p class="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+      {{ 'Kamu tidak bisa menghapus akunmu sendiri.' if is_self else 'Akun admin tidak bisa dihapus atau dinonaktifkan dari web. Gunakan CLI di server.' }}</p>
     <div class="mt-6">{{ link_button("Kembali", url_for('admin.user_list'), kind="admin_outline") }}</div>
   {% else %}
     <p class="mt-5 text-[15px] leading-[22px] text-neutral-700">

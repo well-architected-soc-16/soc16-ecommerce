@@ -105,3 +105,51 @@ def test_hapus_anonimisasi_pesanan_tetap(shop):  # noqa: F811
     assert "deleted.invalid" not in html and "1 akun dihapus" in html
     assert admin.post(f"/admin/user/{ids['budi']}/aktifkan").status_code == 404
     assert admin.get(f"/admin/user/{ids['budi']}/hapus").status_code == 404
+
+
+def _second_admin(app):
+    with app.app_context():
+        other = User(email="admin2@contoh.test", name="Admin Dua", role="admin")
+        other.set_password("password-uji-123")
+        db.session.add(other)
+        db.session.commit()
+        return other.id
+
+
+def test_admin_lain_tidak_bisa_dinonaktifkan_atau_dihapus_dari_web(shop):  # noqa: F811
+    app, ids, _ = shop
+    other = _second_admin(app)
+    admin = _client(app, ids["admin"])
+    html = admin.get("/admin/user?status=admin").get_data(as_text=True)
+    assert "via CLI server" in html and f"/admin/user/{other}/nonaktifkan" not in html
+
+    for path in ("nonaktifkan", "aktifkan", "hapus"):
+        assert admin.post(f"/admin/user/{other}/{path}").status_code == 403
+    assert "Gunakan CLI di server" in admin.get(f"/admin/user/{other}/hapus").get_data(as_text=True)
+    u = _get(app, User, id=other)
+    assert u.is_active and u.email == "admin2@contoh.test"
+    rejected = [e for e in _events(app, "user_action_rejected") if e.get("reason") == "target_admin"]
+    assert len(rejected) == 3
+
+    # buka kunci sesama admin tetap boleh
+    with app.app_context():
+        db.session.get(User, other).locked_until = now_utc() + timedelta(minutes=15)
+        db.session.commit()
+    admin.post(f"/admin/user/{other}/buka-kunci")
+    assert _get(app, User, id=other).locked_until is None
+
+
+def test_cli_nonaktifkan_admin(shop):  # noqa: F811
+    app, ids, _ = shop
+    runner = app.test_cli_runner()
+    # satu-satunya admin aktif tidak boleh dinonaktifkan
+    result = runner.invoke(args=["nonaktifkan-admin", "admin@contoh.test"])
+    assert result.exit_code != 0 and "satu-satunya admin" in result.output
+    assert runner.invoke(args=["nonaktifkan-admin", "budi@contoh.test"]).exit_code != 0  # bukan admin
+
+    other = _second_admin(app)
+    result = runner.invoke(args=["nonaktifkan-admin", "ADMIN2@contoh.test"])
+    assert result.exit_code == 0 and not _get(app, User, id=other).is_active
+    assert runner.invoke(args=["aktifkan-admin", "admin2@contoh.test"]).exit_code == 0
+    assert _get(app, User, id=other).is_active
+    assert {"target_user_id": other, "target_role": "admin", "via": "cli"} in _events(app, "user_deactivated")

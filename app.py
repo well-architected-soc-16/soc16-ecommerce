@@ -86,8 +86,10 @@ def create_app(test_config=None):
         wishlist_ids=wishlist_ids, cart_count=cart_count, current_path=current_path, url_with=url_with,
     )
 
-    from commands import create_admin, seed, seed_reviews_command
+    from commands import activate_admin, create_admin, deactivate_admin, seed, seed_reviews_command
     app.cli.add_command(create_admin)
+    app.cli.add_command(deactivate_admin)
+    app.cli.add_command(activate_admin)
     app.cli.add_command(seed)
     app.cli.add_command(seed_reviews_command)
 
