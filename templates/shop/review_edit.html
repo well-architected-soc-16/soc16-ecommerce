@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# Ubah ulasan (#70). Hanya pemilik (routes/reviews.py). #}
+{% block title %}Ubah ulasan{% endblock %}
+{% block content %}
+<div class="max-w-xl">
+  <a href="{{ url_for('shop.detail', slug=review.product.slug) }}#ulasan" class="text-sm text-neutral-600 hover:text-ink">← {{ review.product.name }}</a>
+  <h1 class="mt-2 font-display font-extrabold text-4xl uppercase tracking-[0.75px] text-ink">Ubah ulasan</h1>
+  <p class="mt-1 text-sm text-neutral-600">{{ review.product.name }}{% if review.size %} · EU {{ review.size }}{% endif %}</p>
+  <div class="mt-6 rounded-2xl border border-neutral-200 p-5 sm:p-6">
+    {% for errors in form.errors.values() %}{% for err in errors %}<p class="mb-2 text-sm text-red-600">{{ err }}</p>{% endfor %}{% endfor %}
+    {% with rf=form, rf_action=url_for('shop.review_edit', review_id=review.id), rf_review=review %}{% include "shop/_review_fields.html" %}{% endwith %}
+  </div>
+  <form method="post" action="{{ url_for('shop.review_delete', review_id=review.id) }}" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+    {{ delete_form.csrf_token }}
+    <span class="text-sm text-red-800">Hapus ulasan ini beserta fotonya? Tidak bisa dibatalkan.</span>
+    <button class="rounded-full bg-red-700 px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-red-800 cursor-pointer">Hapus ulasan</button>
+  </form>
+</div>
+{% endblock %}

@@ -23,6 +23,7 @@ def shop(tmp_path):
         "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "SQLALCHEMY_ENGINE_OPTIONS": {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}},
         "PAYMENT_UPLOAD_DIR": str(tmp_path / "bukti"),
+        "REVIEW_UPLOAD_DIR": str(tmp_path / "ulasan"),
     })
     with app.app_context():
         db.create_all()

@@ -75,3 +75,13 @@
 .swatch-purple { background-color: #7C3AED; } /* Ungu */
 .swatch-silver { background-color: #C0C0C0; } /* Perak */
 .swatch-gold { background-color: #D4AF37; } /* Emas */
+
+/* Input rating bintang (#70, Figma 3.01) tanpa JS. Urutan DOM 5..1 + row-reverse -> tampil 1..5;
+   bintang terpilih & semua di kirinya (saudara setelahnya di DOM) jadi hitam. Radio tetap bisa difokus keyboard. */
+.rating-input { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 2px; }
+.rating-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rating-input label { cursor: pointer; font-size: 28px; line-height: 1; color: #D4D4D4; }
+.rating-input input:checked ~ label,
+.rating-input label:hover,
+.rating-input label:hover ~ label { color: #FACC15; } /* = text-yellow-400 bintang tampilan */
+.rating-input input:focus-visible + label { outline: 2px solid #111111; outline-offset: 2px; border-radius: 4px; }

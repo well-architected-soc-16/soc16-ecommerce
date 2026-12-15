@@ -27,8 +27,11 @@ class Config:
 
     # Bukti transfer (#37): di luar folder static & tidak ikut git (instance/ ada di .gitignore)
     PAYMENT_UPLOAD_DIR = os.environ.get("PAYMENT_UPLOAD_DIR") or os.path.join(BASE_DIR, "instance", "bukti-bayar")
-    # Batas ukuran request; bukti dibatasi 2 MB di payments.py, sisanya ruang untuk isian form multipart
-    MAX_CONTENT_LENGTH = 3 * 1024 * 1024
+    # Foto ulasan (#70): di luar folder static & tidak ikut git
+    REVIEW_UPLOAD_DIR = os.environ.get("REVIEW_UPLOAD_DIR") or os.path.join(BASE_DIR, "instance", "foto-ulasan")
+    # Batas ukuran request: 1 file dibatasi 2 MB (payments.py), ulasan maks 3 foto -> 3 x 2 MB + isian form.
+    # Nginx: client_max_body_size minimal 8m.
+    MAX_CONTENT_LENGTH = 7 * 1024 * 1024
 
     # Rekening tujuan transfer (Figma 3.05). Kosong = tampil teks contoh "Bank ••• · 000 0000 000".
     BANK_NAME = os.environ.get("BANK_NAME", "")

@@ -241,28 +241,19 @@ def _review_summary(product_id):
 
 
 def _review_status(product):
-    """Isi kartu TULIS ULASAN (form belum dibuat di #34)."""
+    """Isi kartu TULIS ULASAN (#70): (status, ulasan milik user atau None, (order_id, ukuran) pembelian atau None)."""
     if g.user is None:
-        return "guest"
+        return "guest", None, None
     if g.user.is_admin:
-        return "admin"
-    already = db.session.execute(
-        db.select(Review.id).filter_by(user_id=g.user.id, product_id=product.id)
-    ).first()
-    if already:
-        return "reviewed"
-    bought = db.session.execute(
-        db.select(Order.id)
-        .join(OrderItem, OrderItem.order_id == Order.id)
-        .join(ProductSize, ProductSize.id == OrderItem.product_size_id)
-        .where(
-            Order.user_id == g.user.id,
-            Order.status == "completed",
-            ProductSize.product_id == product.id,
-        )
-        .limit(1)
-    ).first()
-    return "eligible" if bought else "not_buyer"
+        return "admin", None, None
+    mine = db.session.execute(
+        db.select(Review).filter_by(user_id=g.user.id, product_id=product.id)
+    ).scalar_one_or_none()
+    if mine:
+        return "reviewed", mine, None
+    from routes.reviews import purchase_of
+    bought = purchase_of(g.user.id, product.id)
+    return ("eligible" if bought else "not_buyer"), None, bought
 
 
 def _reviews(product_id):
@@ -343,14 +334,19 @@ def detail(slug):
 
     in_stock = sorted((s.size for s in product.sizes if s.stock > 0), key=float)
 
+    review_status, my_review, purchase = _review_status(product)
+    from forms.review import ReviewForm
     return render_template(
         "shop/detail.html",
+        review_form=ReviewForm(formdata=None),
+        my_review=my_review,
+        purchase=purchase,
         product=product,
         variants=variants,
         other_variants=other_variants,
         related=related,
         in_stock_sizes=in_stock,
         summary=_review_summary(product.id),
-        review_status=_review_status(product),
+        review_status=review_status,
         **_reviews(product.id),
     )

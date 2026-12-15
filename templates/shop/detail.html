@@ -234,22 +234,28 @@
         </ul>
       </div>
 
-      {# Tulis ulasan (form dibuat di issue berikutnya) #}
-      <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-6">
-        <h3 class="font-display font-bold text-lg uppercase tracking-[0.6px] text-ink">Tulis ulasan</h3>
-        <p class="mt-2 text-sm leading-relaxed text-neutral-600">
-          {% if review_status == 'guest' %}
-            <a href="{{ url_for('auth.login', next=current_path()) }}" class="font-semibold text-ink underline underline-offset-2">Masuk untuk menulis ulasan</a>
-          {% elif review_status == 'admin' %}
-            Ulasan hanya ditulis oleh pembeli.
-          {% elif review_status == 'reviewed' %}
-            Kamu sudah memberi ulasan untuk produk ini. 1 ulasan per produk.
-          {% elif review_status == 'eligible' %}
-            Kamu sudah membeli produk ini. Form ulasan segera hadir.
-          {% else %}
-            Hanya pembeli dengan pesanan berstatus Selesai yang bisa memberi ulasan. 1 ulasan per produk.
-          {% endif %}
-        </p>
+      {# Tulis ulasan (#70, Figma 3.01). Kelayakan & kepemilikan dicek lagi di server (routes/reviews.py). #}
+      <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-6" id="tulis-ulasan">
+        <h3 class="font-display font-bold text-lg uppercase tracking-[0.6px] text-ink">{{ 'Ulasanmu' if review_status == 'reviewed' else 'Tulis ulasan' }}</h3>
+        {% if review_status == 'eligible' %}
+          <p class="mt-2 text-sm leading-relaxed text-neutral-600">Kamu membeli produk ini{% if purchase and purchase.size %} (EU {{ purchase.size }}){% endif %}. Bagikan pengalamanmu.</p>
+          {% with rf=review_form, rf_action=url_for('shop.review_create', slug=product.slug), rf_review=none %}{% include "shop/_review_fields.html" %}{% endwith %}
+        {% elif review_status == 'reviewed' %}
+          <p class="mt-2 flex items-center gap-2 text-sm text-neutral-600">{{ stars(my_review.rating, "text-sm") }}<span>{{ my_review.updated_at | tanggal }}</span></p>
+          {% if my_review.comment %}<p class="mt-2 text-sm text-neutral-700 line-clamp-3 break-words">{{ my_review.comment }}</p>{% endif %}
+          <a href="{{ url_for('shop.review_edit', review_id=my_review.id) }}" class="mt-4 inline-flex rounded-full border-[1.5px] border-ink px-4 py-1.5 font-display font-bold text-sm uppercase tracking-[0.7px] text-ink hover:bg-white">Ubah ulasan</a>
+          <p class="mt-3 text-xs text-neutral-500">1 ulasan per produk.</p>
+        {% else %}
+          <p class="mt-2 text-sm leading-relaxed text-neutral-600">
+            {% if review_status == 'guest' %}
+              <a href="{{ url_for('auth.login', next=current_path()) }}" class="font-semibold text-ink underline underline-offset-2">Masuk untuk menulis ulasan</a>
+            {% elif review_status == 'admin' %}
+              Ulasan hanya ditulis oleh pembeli.
+            {% else %}
+              Hanya pembeli dengan pesanan berstatus Selesai yang bisa memberi ulasan. 1 ulasan per produk.
+            {% endif %}
+          </p>
+        {% endif %}
       </div>
     </div>
 
@@ -281,12 +287,16 @@
                 <p class="mt-2 text-neutral-700 whitespace-pre-line leading-relaxed">{{ r.comment }}</p>
               {% endif %}
               {% if r.photos %}
-                {# TODO: route penyaji foto ulasan (file di luar web root) dibuat bersama form ulasan #}
                 <ul class="mt-3 flex gap-2" aria-label="{{ r.photos | length }} foto ulasan">
                   {% for photo in r.photos %}
-                    <li class="w-16 h-16 rounded-lg border border-neutral-200 bg-neutral-100 flex items-center justify-center text-[11px] text-neutral-400">Foto</li>
+                    {% set src = url_for('shop.review_photo', filename=photo.filename) %}
+                    <li><a href="{{ src }}" target="_blank" rel="noopener" class="block w-16 h-16 rounded-lg border border-neutral-200 bg-neutral-100 overflow-hidden">
+                      <img src="{{ src }}" alt="Foto ulasan {{ loop.index }}" width="64" height="64" loading="lazy" class="w-full h-full object-cover"></a></li>
                   {% endfor %}
                 </ul>
+              {% endif %}
+              {% if g.user and r.user_id == g.user.id %}
+                <a href="{{ url_for('shop.review_edit', review_id=r.id) }}" class="mt-2 inline-block text-sm text-ink underline underline-offset-2">Ubah ulasanku</a>
               {% endif %}
             </div>
           </div>
