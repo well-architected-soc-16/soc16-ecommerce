@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{# Pesanan saya — Figma 3.06. Hanya pesanan milik user (routes/orders.py). #}
+{% from "components/misc.html" import status_badge %}
+{% block title %}Pesanan saya{% endblock %}
+
+{% set thumb = "shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-xl border border-neutral-200 bg-neutral-100 flex items-center justify-center p-1 text-center text-[9px] leading-tight text-neutral-400" %}
+{% set btn_dark = "inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700" %}
+{% set btn_light = "inline-flex items-center justify-center rounded-full border-[1.5px] border-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-ink hover:bg-neutral-100" %}
+
+{% block content %}
+<h1 class="font-display font-extrabold text-4xl md:text-5xl uppercase tracking-[0.75px] text-ink">Pesanan saya</h1>
+
+<nav class="mt-5 mb-6 flex flex-wrap gap-2" aria-label="Status pesanan">
+  {% for key, label in tabs %}
+    {% set on = key == tab %}
+    <a href="{{ url_for('order.list_orders', status=key if key != 'semua' else none) }}" {{ 'aria-current="page"' | safe if on }}
+       class="rounded-full border-[1.5px] px-4 py-1.5 font-display font-bold text-sm uppercase tracking-[0.7px]
+              {{ 'bg-ink border-ink text-white' if on else 'bg-white border-neutral-300 text-ink hover:bg-neutral-100' }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if orders %}
+  <ul class="space-y-4">
+  {% for order in orders %}
+    {% set first = order.items[0] if order.items else none %}
+    {% set payment = order.payment %}
+    {% set product = first.product_size.product if first and first.product_size else none %}
+    <li class="rounded-2xl border border-neutral-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-neutral-500"><span class="font-mono text-ink">{{ order.order_number }}</span> · {{ order.created_at | wib }}</p>
+        {{ status_badge(order.status) }}
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <span class="{{ thumb }}" aria-hidden="true">Belum ada gambar</span>
+          <div class="min-w-0">
+            <p class="text-base text-ink break-words">{{ first.product_name if first else '-' }}</p>
+            {% if order.items | length > 1 %}<p class="text-sm text-neutral-500">+{{ order.items | length - 1 }} produk lain</p>{% endif %}
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-neutral-500">Total</p>
+          <p class="text-lg font-bold text-ink whitespace-nowrap">{{ order.total_amount | rupiah }}</p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap justify-end gap-2">
+        {% if order.status == 'pending_payment' %}
+          {% if payment and payment.method == 'midtrans' %}
+            <a href="{{ url_for('order.pay', order_number=order.order_number) }}" class="{{ btn_dark }}">Bayar sekarang</a>
+          {% else %}
+            <a href="{{ url_for('order.pay', order_number=order.order_number) }}" class="{{ btn_dark }}">
+              {{ 'Upload ulang bukti' if payment and payment.status == 'rejected' else 'Upload bukti bayar' }}</a>
+          {% endif %}
+        {% elif order.status == 'completed' and product and product.is_active %}
+          <a href="{{ url_for('shop.detail', slug=product.slug) }}#ulasan" class="{{ btn_dark }}">Beri ulasan</a>
+        {% endif %}
+        <a href="{{ url_for('order.order_detail', order_number=order.order_number) }}" class="{{ btn_light }}">Lihat detail</a>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+
+  {% if pagination.pages > 1 %}
+  <nav class="mt-8 flex flex-wrap justify-center items-center gap-2" aria-label="Halaman">
+    {% set pill = "inline-flex items-center justify-center min-w-9 h-9 px-3 rounded-full border text-sm" %}
+    {% if pagination.has_prev %}<a href="{{ url_with(page=pagination.prev_num) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100" aria-label="Halaman sebelumnya">‹</a>{% endif %}
+    {% for n in pagination.iter_pages(left_edge=1, left_current=1, right_current=2, right_edge=1) %}
+      {% if n is none %}<span class="px-1 text-neutral-400" aria-hidden="true">…</span>
+      {% elif n == pagination.page %}<span class="{{ pill }} border-ink bg-ink text-white" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{{ url_with(page=n) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}<a href="{{ url_with(page=pagination.next_num) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100">Berikutnya ›</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <div class="rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center">
+    <img src="{{ url_for('static', filename='icons/trolley.svg') }}" alt="" width="48" height="48" class="w-12 h-12 mx-auto" aria-hidden="true">
+    <h2 class="mt-4 font-display font-extrabold text-xl uppercase tracking-[0.75px] text-ink">
+      {{ 'Belum ada pesanan' if tab == 'semua' else 'Tidak ada pesanan di sini' }}</h2>
+    <p class="mt-2 text-sm text-neutral-600">Pesanan yang kamu buat akan muncul di halaman ini.</p>
+    <a href="{{ url_for('shop.catalog') }}" class="mt-5 {{ btn_dark }}">Mulai belanja</a>
+  </div>
+{% endif %}
+{% endblock %}

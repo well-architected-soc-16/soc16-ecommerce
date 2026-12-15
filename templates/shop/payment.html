@@ -98,7 +98,7 @@
       </button>
     </form>
     <p class="mt-4 text-sm leading-relaxed text-neutral-500">
-      Bukti akan dicek admin. Status pesanan berubah menjadi “Dibayar” setelah diverifikasi. Simpan alamat halaman ini untuk upload ulang.
+      Bukti akan dicek admin. Status pesanan berubah menjadi “Dibayar” setelah diverifikasi. Kamu bisa kembali ke sini lewat menu akun → Pesanan saya.
     </p>
 
     <details class="mt-8 border-t border-neutral-200 pt-4">
@@ -127,7 +127,11 @@
     </div>
   {% endif %}
 
-  <p class="mt-8"><a href="{{ url_for('shop.catalog') }}" class="text-sm text-ink underline underline-offset-2">← Lanjut belanja</a></p>
+  <p class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <a href="{{ url_for('order.order_detail', order_number=order.order_number) }}" class="text-ink underline underline-offset-2">Lihat detail pesanan</a>
+    <a href="{{ url_for('order.list_orders') }}" class="text-ink underline underline-offset-2">Pesanan saya</a>
+    <a href="{{ url_for('shop.catalog') }}" class="text-ink underline underline-offset-2">← Lanjut belanja</a>
+  </p>
 </div>
 {% if is_midtrans and midtrans_ready %}
 <script src="{{ snap_js }}" data-client-key="{{ client_key }}" defer></script>
