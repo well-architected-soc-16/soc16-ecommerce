@@ -16,6 +16,10 @@
     <dl class="space-y-3 text-sm">
       <div class="flex items-center justify-between gap-4"><dt class="text-neutral-600">Nomor pesanan</dt><dd class="font-mono text-ink">{{ order.order_number }}</dd></div>
       <div class="flex items-center justify-between gap-4"><dt class="text-neutral-600">Status</dt><dd>{{ status_badge(order.status) }}</dd></div>
+      {% if order.courier %}
+      <div class="flex items-center justify-between gap-4"><dt class="text-neutral-600">Ongkos kirim</dt>
+        <dd class="text-ink text-right">{{ order.shipping_cost | rupiah if order.shipping_cost else 'Gratis' }} · {{ SHIPPING_METHODS[order.courier].label }}</dd></div>
+      {% endif %}
       <div class="flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-4">
         <dt class="text-base font-semibold text-ink">Total transfer</dt>
         <dd class="text-2xl sm:text-3xl font-bold text-ink whitespace-nowrap">{{ order.total_amount | rupiah }}</dd>

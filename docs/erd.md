@@ -121,7 +121,9 @@ erDiagram
         string order_number UK "mis. PRN-7Q4K2M"
         string status "pending_payment | awaiting_verification | paid | shipped | completed | cancelled"
         numeric subtotal "dihitung ulang di server"
-        numeric shipping_cost
+        numeric shipping_cost "dari SHIPPING_METHODS (server)"
+        string courier "NULL | store | sicepat_reg | jnt_ez | jne_reg"
+        string tracking_number "NULL, diisi admin saat dikirim"
         numeric total_amount "dihitung ulang di server"
         string recipient_name
         string recipient_phone
@@ -230,6 +232,7 @@ erDiagram
 | `payments` (#32) | hanya `proof_filename` | + `proof_original_name`, `proof_mime`, `proof_size` | info file untuk admin saat verifikasi |
 | `orders` (#32) | tanpa data batal | + `cancelled_at`, `cancel_reason` | riwayat & kelola pesanan menampilkan alasan batal |
 | `users` (#32) | — | + `last_login_at` | kelola user (4.06) menampilkan login terakhir |
+| `orders` (#62) | ongkir selalu 0 | + `courier` (CHECK), `tracking_number` | pilih kurir + ongkir tetap di checkout, no. resi saat dikirim |
 
 ---
 

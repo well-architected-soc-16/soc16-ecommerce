@@ -96,6 +96,8 @@ def create_app(test_config=None):
     app.add_template_filter(color_label, "color_label")   # convert eng ke ind
     app.add_template_filter(color_hex, "color_hex")       # convert eng ke #??????
     app.add_template_filter(convert_size, "size_us_uk")   # convert size ke uk,us
+    from models import SHIPPING_METHODS
+    app.add_template_global(SHIPPING_METHODS, "SHIPPING_METHODS")  # label/ongkir kurir (#62)
 
     @app.template_filter("wib")
     def format_wib(dt):

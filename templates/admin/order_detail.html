@@ -58,6 +58,11 @@
         <p class="text-[15px] font-semibold text-[#111]">{{ order.recipient_name }} · {{ order.recipient_phone }}</p>
         <p class="mt-1 text-base leading-[22px] text-neutral-600 whitespace-pre-line break-words">{{ order.shipping_address }}</p>
         {% if order.note %}<p class="mt-3 text-sm text-neutral-600 break-words"><span class="font-semibold text-[#111]">Catatan:</span> {{ order.note }}</p>{% endif %}
+        <dl class="mt-4 border-t border-neutral-200 pt-4 grid sm:grid-cols-2 gap-3 text-sm">
+          <div><dt class="text-neutral-600">Kurir</dt><dd class="font-semibold text-[#111]">{{ shipping.label if shipping else 'Belum dipilih (pesanan lama)' }}</dd></div>
+          <div><dt class="text-neutral-600">No. resi</dt>
+            <dd class="font-mono text-[#111] break-all">{{ order.tracking_number or ('Tanpa resi (kurir toko)' if shipping and not shipping.tracking and order.shipped_at else '-') }}</dd></div>
+        </dl>
       </div>
     </section>
 
@@ -85,6 +90,14 @@
                   class="w-full rounded-xl border border-neutral-400 bg-white px-3.5 py-2.5 text-sm font-medium text-[#111] outline-none focus:border-[#111]">
             <option value="{{ next_status }}" selected>{{ 'Dikirim' if next_status == 'shipped' else 'Selesai' }}</option>
           </select>
+          {% if next_status == 'shipped' %}
+            {% set need = not shipping or shipping.tracking %}
+            <label for="tracking_number" class="mt-4 block text-sm font-semibold text-[#111] mb-1.5">
+              No. resi {{ shipping.label if shipping else '' }}{% if shipping and not shipping.tracking %} <span class="font-normal text-neutral-500">(opsional)</span>{% endif %}</label>
+            <input id="tracking_number" name="tracking_number" type="text" maxlength="40" autocomplete="off" spellcheck="false"
+                   {{ 'required' if shipping and shipping.tracking }} placeholder="{{ 'Contoh: JP1234567890' if need else 'Kosongkan bila diantar kurir toko' }}"
+                   class="w-full rounded-xl border border-neutral-400 bg-white px-3.5 py-2.5 font-mono text-sm uppercase text-[#111] outline-none focus:border-[#111]">
+          {% endif %}
           {{ button("Simpan status", kind="admin", extra="mt-4 w-full") }}
         </form>
         {% elif order.status == 'pending_payment' %}

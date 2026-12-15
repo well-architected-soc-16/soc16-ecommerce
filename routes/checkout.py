@@ -21,7 +21,9 @@ from sqlalchemy.orm import selectinload
 from audit import catat
 from extensions import db
 from forms.checkout import CancelOrderForm, CheckoutForm, ProofForm
-from models import Cart, CartItem, Order, OrderItem, Payment, Product, ProductSize, color_label, now_utc
+from models import (
+    Cart, CartItem, Order, OrderItem, Payment, Product, ProductSize, SHIPPING_METHODS, color_label, now_utc,
+)
 import midtrans_gateway as gw
 from payments import ProofError, delete_proof, save_proof
 from routes.cart import _require_customer
@@ -120,7 +122,8 @@ def place_order(form):
         recipient_phone=form.recipient_phone.data.strip(),
         shipping_address=form.shipping_address.data.strip(),
         note=(form.note.data or "").strip() or None,
-        shipping_cost=0,  # "Dikonfirmasi admin" (Figma 3.04)
+        courier=form.courier.data,
+        shipping_cost=SHIPPING_METHODS[form.courier.data]["cost"],  # dari tabel server, bukan dari form (#62)
     )
     subtotal = 0
     for r in rows:
@@ -180,7 +183,8 @@ def checkout():
             flash("Stok berubah saat pesanan dibuat. Periksa keranjang lalu coba lagi.", "error")
             return redirect(url_for("cart.index"))
         catat("order_created", user=g.user, order_number=order.order_number,
-              total=str(order.total_amount), items=len(order.items), method=form.method.data)
+              total=str(order.total_amount), items=len(order.items), method=form.method.data,
+              courier=order.courier, shipping_cost=str(order.shipping_cost))
         flash(f"Pesanan {order.order_number} berhasil dibuat.", "success")
         return redirect(url_for("order.pay", order_number=order.order_number))
 
@@ -199,7 +203,9 @@ def checkout():
 
     lines = [{**r, "subtotal": r["product"].price * r["item"].quantity} for r in rows]
     subtotal = sum((line["subtotal"] for line in lines), 0)
-    return render_template("shop/checkout.html", form=form, lines=lines, subtotal=subtotal)
+    chosen = SHIPPING_METHODS.get(form.courier.data) or SHIPPING_METHODS["store"]
+    return render_template("shop/checkout.html", form=form, lines=lines, subtotal=subtotal,
+                           shipping=SHIPPING_METHODS, shipping_cost=chosen["cost"])
 
 
 @order_bp.route("/pesanan/<order_number>/bayar", methods=["GET", "POST"])

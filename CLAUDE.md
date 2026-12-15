@@ -117,13 +117,21 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `TRUST_PROXY=1` hanya kalau berjalan di belakang Nginx (ProxyFix untuk IP asli di audit log).
 - `SESSION_COOKIE_SECURE=1` di server (HTTPS); di laptop tetap `0` supaya login lewat `http://127.0.0.1` masih jalan.
 
+## Pengiriman (#62)
+
+- Kurir & ongkir tetap di `SHIPPING_METHODS` (`models/order.py`): `store` (Kurir Pururuna khusus Batam, gratis, tanpa resi),
+  `sicepat_reg`, `jnt_ez`, `jne_reg`. Ongkir **selalu** diambil server dari tabel ini (bukan dari form). Tanpa API ongkir
+  (srv-web di DMZ tanpa internet). Ubah tarif = ubah dict + `courier` CHECK di migrasi bila kunci bertambah.
+- `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
+  ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
+
 ## Audit log
 
 - Panggil `catat("event_name", user=..., **detail)` untuk aksi penting. Event & key detail bahasa Inggris.
 - Event yang sudah ada: `register`, `register_failed`, `login_success`, `login_failed`, `account_locked`, `logout`,
   `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`,
   `payment_verified`, `payment_rejected`, `order_cancelled` (`by`: customer/admin), `order_status_changed` /
-  `order_status_rejected` (`status_from`, `status_to`; #58).
+  `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
 - Nilai `reason`: `wrong_password`, `unknown_email`, `account_locked`, `account_inactive`, `email_taken`.
 - Format baris JSON di file log **jangan diubah** tanpa koordinasi dengan tim SOC (dipakai rule Wazuh).
 
@@ -142,7 +150,6 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 
 - **Teks "Garansi tukar ukuran 3 hari"** (akordeon detail produk, kotak "Belanja aman" beranda) **belum disepakati tim**.
   Tampil sesuai Figma; ubah/hapus kalau kebijakan berbeda.
-- Teks akordeon "Pengiriman & ongkir" ("ongkos kirim ditampilkan saat checkout") baru benar setelah checkout dibuat.
 - Tombol "Lanjut ke checkout" di keranjang masih nonaktif "(segera hadir)" sampai checkout dibuat.
 - Tautan "Panduan ukuran" dan halaman kebijakan masih `#`.
 - Foto produk & foto ulasan belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu.

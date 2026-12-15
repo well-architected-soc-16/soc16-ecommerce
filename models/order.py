@@ -11,6 +11,16 @@ ORDER_STATUSES = (
 )
 PAYMENT_STATUSES = ("pending", "verified", "rejected")
 PAYMENT_METHODS = ("bank_transfer", "ewallet", "midtrans")
+# Kurir & ongkir tetap (#62). Tarif di sini satu-satunya sumber: checkout menghitung ongkir dari sini, bukan dari form.
+# Tanpa API ongkir: srv-web di DMZ tanpa internet. "store" = kurir toko, gratis se-Batam (Figma beranda).
+SHIPPING_METHODS = {
+    "store": {"label": "Kurir Pururuna (khusus Batam)", "cost": 0, "eta": "1 hari", "tracking": False},
+    "sicepat_reg": {"label": "SiCepat REG", "cost": 15000, "eta": "2–3 hari", "tracking": True},
+    "jnt_ez": {"label": "J&T EZ", "cost": 16000, "eta": "2–4 hari", "tracking": True},
+    "jne_reg": {"label": "JNE Reguler", "cost": 18000, "eta": "2–4 hari", "tracking": True},
+}
+COURIERS = tuple(SHIPPING_METHODS)
+TRACKING_PATTERN = r"^[A-Z0-9-]{8,30}$"  # no. resi: huruf besar/angka/strip, 8–30 karakter
 
 
 class Order(db.Model):
@@ -20,6 +30,7 @@ class Order(db.Model):
         db.CheckConstraint("subtotal >= 0", name="subtotal"),
         db.CheckConstraint("shipping_cost >= 0", name="shipping_cost"),
         db.CheckConstraint("total_amount >= 0", name="total_amount"),
+        db.CheckConstraint(sql_in("courier", COURIERS), name="courier"),  # NULL boleh (pesanan sebelum #62)
         db.Index("ix_orders_user_created", "user_id", "created_at"),
         db.Index("ix_orders_status_created", "status", "created_at"),
     )
@@ -37,6 +48,8 @@ class Order(db.Model):
     recipient_phone = db.Column(db.String(20), nullable=False)
     shipping_address = db.Column(db.Text, nullable=False)
     note = db.Column(db.Text, nullable=True)
+    courier = db.Column(db.String(20), nullable=True)          # kunci SHIPPING_METHODS (#62)
+    tracking_number = db.Column(db.String(30), nullable=True)  # diisi admin saat status -> shipped
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now_utc)
     paid_at = db.Column(db.DateTime(timezone=True), nullable=True)
     shipped_at = db.Column(db.DateTime(timezone=True), nullable=True)

@@ -156,7 +156,8 @@ def test_detail_dan_teks_dari_user_di_escape(shop):  # noqa: F811
     budi = _client(app, ids["budi"])
     budi.post("/keranjang/tambah", data={"product_size_id": size_id, "quantity": 1, "next": "/produk"})
     response = budi.post("/checkout", data={"recipient_name": "<script>alert(1)</script>", "recipient_phone": "0812-3456-7890",
-                                            "shipping_address": "Jl. <b>Uji</b> No. 1, Batam", "method": "bank_transfer"})
+                                            "shipping_address": "Jl. <b>Uji</b> No. 1, Batam", "method": "bank_transfer",
+                                            "courier": "store"})
     number = response.headers["Location"].split("/")[2]
     html = admin.get(f"/admin/pesanan/{number}").get_data(as_text=True)
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html

@@ -66,6 +66,27 @@
       </div>
     </section>
 
+    <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-kurir">
+      <h2 id="judul-kurir" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Pengiriman</h2>
+      <div class="grid sm:grid-cols-2 gap-3">
+      {% for option in form.courier %}
+        {% set m = shipping[option.data] %}
+        <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-neutral-300 p-4 cursor-pointer has-[:checked]:border-ink">
+          {{ option(class="mt-1 w-4 h-4 accent-ink", **{"data-cost": m.cost}) }}
+          <span class="min-w-0 flex-1">
+            <span class="flex items-baseline justify-between gap-2">
+              <span class="text-base font-semibold text-ink">{{ m.label }}</span>
+              <span class="text-sm font-semibold whitespace-nowrap {{ 'text-green-700' if not m.cost else 'text-ink' }}">{{ 'Gratis' if not m.cost else m.cost | rupiah }}</span>
+            </span>
+            <span class="block mt-0.5 text-sm text-neutral-600">Estimasi {{ m.eta }}{% if not m.tracking %} · diantar kurir toko, tanpa resi{% endif %}</span>
+          </span>
+        </label>
+      {% endfor %}
+      </div>
+      {{ _errors(form.courier) }}
+      <p class="mt-3 text-xs text-neutral-500">Gratis ongkir se-Batam pakai Kurir Pururuna. Luar Batam pilih ekspedisi; no. resi muncul di detail pesanan setelah dikirim.</p>
+    </section>
+
     <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-metode">
       <h2 id="judul-metode" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Metode pembayaran</h2>
       {% set method_notes = {
@@ -101,12 +122,13 @@
         </li>
       {% endfor %}
     </ul>
-    <dl class="mt-5 space-y-3 border-t border-neutral-200 pt-5 text-sm">
+    <dl class="mt-5 space-y-3 border-t border-neutral-200 pt-5 text-sm" id="ringkasan-bayar" data-subtotal="{{ subtotal | int }}">
       <div class="flex justify-between gap-4"><dt class="text-neutral-600">Subtotal</dt><dd class="text-ink whitespace-nowrap">{{ subtotal | rupiah }}</dd></div>
-      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Ongkos kirim</dt><dd class="text-ink font-medium text-right">Dikonfirmasi admin</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Ongkos kirim</dt>
+        <dd class="text-ink font-medium text-right whitespace-nowrap" data-ongkir>{{ 'Gratis' if not shipping_cost else shipping_cost | rupiah }}</dd></div>
       <div class="flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-4">
         <dt class="text-base font-semibold text-ink">Total bayar</dt>
-        <dd class="text-2xl font-bold text-ink whitespace-nowrap">{{ subtotal | rupiah }}</dd>
+        <dd class="text-2xl font-bold text-ink whitespace-nowrap" data-total>{{ (subtotal + shipping_cost) | rupiah }}</dd>
       </div>
     </dl>
     <button class="mt-6 w-full h-[52px] inline-flex items-center justify-center gap-4 rounded-full bg-ink text-white font-display font-bold text-lg uppercase tracking-[0.9px] hover:bg-ink-muda active:bg-neutral-700">
@@ -116,4 +138,5 @@
     <p class="mt-3 text-xs leading-relaxed text-neutral-500">Stok dikunci saat pesanan dibuat. Total di atas dihitung ulang oleh server.</p>
   </aside>
 </form>
+<script src="{{ url_for('static', filename='js/ongkir.js') }}" defer></script>
 {% endblock %}
