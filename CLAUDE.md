@@ -114,7 +114,9 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - **Ganti password/email admin hanya lewat CLI server**, bukan form web. Customer boleh ganti password (minta password lama).
 - **Hapus akun = anonimisasi**: email → `deleted-{id}@deleted.invalid`, name → "Akun dihapus", phone/address → NULL,
   password diacak, `is_active=False`, keranjang dihapus. Baris user dan pesanannya tetap ada.
-- **Halaman error** (404/403/500) tidak menampilkan stack trace.
+- **Halaman error** (404/403/500) tidak menampilkan stack trace. `errors.py` (#72): 400 (termasuk CSRF)/403/404/405/500
+  pakai `templates/errors/error.html` (berdiri sendiri, tanpa query DB). 500 = kode kejadian acak, sama di halaman,
+  log `ecommerce.errors` (traceback) dan audit `server_error` (`incident`, `path`, `method`, `error`).
 - **Jangan hardcode rahasia atau data pribadi** (nomor HP, password, key) di kode. Semua lewat `.env`.
 - `TRUST_PROXY=1` hanya kalau berjalan di belakang Nginx (ProxyFix untuk IP asli di audit log).
 - `SESSION_COOKIE_SECURE=1` di server (HTTPS); di laptop tetap `0` supaya login lewat `http://127.0.0.1` masih jalan.
