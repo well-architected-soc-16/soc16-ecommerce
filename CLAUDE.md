@@ -121,7 +121,9 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 
 - Panggil `catat("event_name", user=..., **detail)` untuk aksi penting. Event & key detail bahasa Inggris.
 - Event yang sudah ada: `register`, `register_failed`, `login_success`, `login_failed`, `account_locked`, `logout`,
-  `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`.
+  `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`,
+  `payment_verified`, `payment_rejected`, `order_cancelled` (`by`: customer/admin), `order_status_changed` /
+  `order_status_rejected` (`status_from`, `status_to`; #58).
 - Nilai `reason`: `wrong_password`, `unknown_email`, `account_locked`, `account_inactive`, `email_taken`.
 - Format baris JSON di file log **jangan diubah** tanpa koordinasi dengan tim SOC (dipakai rule Wazuh).
 

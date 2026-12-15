@@ -53,3 +53,17 @@ class RejectPaymentForm(FlaskForm):
         validators=[DataRequired(message="Isi alasan penolakan."), Length(min=5, max=500, message="Alasan 5–500 karakter")],
     )
     submit = SubmitField("Tolak pembayaran")
+
+
+class OrderStatusForm(FlaskForm):
+    """Figma 4.03 "Ubah status". Nilai dicek ulang di server (hanya satu langkah maju dari status sekarang)."""
+    next_status = StringField("Status berikutnya", validators=[DataRequired(), Length(max=30)])
+    submit = SubmitField("Simpan status")
+
+
+class AdminCancelOrderForm(FlaskForm):
+    reason = TextAreaField(
+        "Alasan pembatalan",
+        validators=[DataRequired(message="Isi alasan pembatalan."), Length(min=5, max=500, message="Alasan 5–500 karakter")],
+    )
+    submit = SubmitField("Batalkan pesanan")
