@@ -44,11 +44,11 @@
     </p>
     <p class="text-sm text-neutral-500">Proses kirim &amp; ubah status pesanan</p>
   </a>
-  {% for name in ["Kelola User"] %}
-    <div class="bg-neutral-100 rounded-xl p-4 text-neutral-400">
-      <p class="font-medium">{{ name }}</p>
-      <p class="text-sm">Segera hadir</p>
-    </div>
-  {% endfor %}
+  <a href="{{ url_for('admin.user_list') }}" class="bg-white rounded-xl border border-neutral-200 p-4 hover:bg-neutral-100">
+    <p class="font-medium">Kelola User
+      {% if stat.users_locked %}<span class="ml-1 rounded-full bg-red-700 px-2 text-xs text-white">{{ stat.users_locked }} terkunci</span>{% endif %}
+    </p>
+    <p class="text-sm text-neutral-500">Aktif/nonaktif, buka kunci, hapus akun</p>
+  </a>
 </div>
 {% endblock %}

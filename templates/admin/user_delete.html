@@ -1,0 +1,49 @@
+{% extends "admin/_layout.html" %}
+{# Hapus akun (konfirmasi) — Figma 4.07. Halaman sendiri, bukan dialog JS (CSP ketat, tanpa confirm()). #}
+{% from "components/buttons.html" import link_button, button %}
+{% block title %}Hapus akun{% endblock %}
+{% block content %}
+<nav class="text-sm text-neutral-500" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}" class="underline underline-offset-2 hover:text-[#111]">Dashboard</a>
+  <span class="mx-1.5 text-neutral-400" aria-hidden="true">/</span>
+  <a href="{{ url_for('admin.user_list') }}" class="underline underline-offset-2 hover:text-[#111]">Kelola user</a>
+  <span class="mx-1.5 text-neutral-400" aria-hidden="true">/</span>
+  <span class="font-medium text-[#111]" aria-current="page">Hapus akun</span>
+</nav>
+
+<section class="mt-8 mx-auto max-w-[520px] rounded-2xl border-[1.5px] border-[#111] bg-white p-6 sm:p-8" aria-labelledby="judul-hapus">
+  <h1 id="judul-hapus" class="font-display font-extrabold text-[32px] leading-[34px] uppercase tracking-[0.5px] text-[#111]">Hapus akun?</h1>
+
+  <div class="mt-5 flex items-center gap-3 rounded-xl bg-neutral-100 p-4">
+    <span class="w-10 h-10 shrink-0 rounded-full bg-neutral-200 flex items-center justify-center font-display font-bold text-sm text-[#111]" aria-hidden="true">{{ target.name | inisial }}</span>
+    <div class="min-w-0">
+      <p class="text-[15px] font-semibold text-[#111] break-words">{{ target.name }}</p>
+      <p class="text-[13px] text-neutral-600 break-all">{{ target.email }} · {{ 'Admin' if target.is_admin else 'Customer' }} · {{ orders }} pesanan</p>
+    </div>
+  </div>
+
+  {% if is_self %}
+    <p class="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">Kamu tidak bisa menghapus akunmu sendiri.</p>
+    <div class="mt-6">{{ link_button("Kembali", url_for('admin.user_list'), kind="admin_outline") }}</div>
+  {% else %}
+    <p class="mt-5 text-[15px] leading-[22px] text-neutral-700">
+      Akun dan keranjangnya dihapus permanen. Riwayat pesanan tetap disimpan untuk laporan transaksi, tapi tidak lagi terhubung ke akun ini.
+    </p>
+    <p class="mt-2 text-xs text-neutral-500">Nama, email, no. HP, alamat, buku alamat, dan wishlist dikosongkan. Tindakan ini tidak bisa dibatalkan.</p>
+
+    {% if target.is_active %}
+    <form method="post" action="{{ url_for('admin.user_deactivate', user_id=target.id) }}" class="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4">
+      {{ form.csrf_token }}
+      <span class="text-sm font-medium text-[#111]">Cuma ingin memblokir sementara?</span>
+      <button class="text-sm font-semibold text-[#111] underline underline-offset-2 cursor-pointer">Nonaktifkan saja</button>
+    </form>
+    {% endif %}
+
+    <form method="post" class="mt-6 flex justify-end gap-3">
+      {{ form.csrf_token }}
+      {{ link_button("Batal", url_for('admin.user_list'), kind="admin_outline") }}
+      {{ button("Hapus akun", kind="admin_danger") }}
+    </form>
+  {% endif %}
+</section>
+{% endblock %}
