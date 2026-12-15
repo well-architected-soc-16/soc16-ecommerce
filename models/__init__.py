@@ -12,3 +12,4 @@ from models.order import (
 from models.audit_log import AuditLog
 from models.review import Review, ReviewPhoto
 from models.wishlist import WishlistItem
+from models.address import Address, MAX_ADDRESSES
