@@ -140,6 +140,10 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`,
   `payment_verified`, `payment_rejected`, `order_cancelled` (`by`: customer/admin), `order_status_changed` /
   `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
+  Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
+  tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+- **Akun admin lain** tidak bisa dinonaktifkan/diaktifkan/dihapus dari web (403, least privilege), hanya buka kunci;
+  pakai `flask nonaktifkan-admin <email>` / `flask aktifkan-admin <email>` di server (admin aktif terakhir ditolak).
 - Nilai `reason`: `wrong_password`, `unknown_email`, `account_locked`, `account_inactive`, `email_taken`.
 - Format baris JSON di file log **jangan diubah** tanpa koordinasi dengan tim SOC (dipakai rule Wazuh).
 
@@ -171,6 +175,8 @@ flask --app app db upgrade
 flask --app app seed                  # data contoh + ulasan (hanya jika tabel produk kosong)
 flask --app app seed-ulasan           # ulasan contoh untuk DB dev yang sudah berisi (sekali saja)
 flask --app app buat-admin
+flask --app app nonaktifkan-admin <email>   # akun admin hanya diubah dari server (#68)
+flask --app app aktifkan-admin <email>
 ```
 
 Jangan ubah tabel langsung lewat `psql`; semua perubahan skema lewat migrasi.

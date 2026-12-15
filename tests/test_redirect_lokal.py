@@ -70,9 +70,13 @@ def test_login_sudah_masuk_tidak_ke_situs_luar(app, client, has_db):
     from extensions import db
     from models import User
     with app.app_context():
-        user = db.session.execute(db.select(User).filter_by(role="customer")).scalars().first()
+        # hanya customer aktif & belum dihapus (#68): akun nonaktif otomatis dikeluarkan dari sesi
+        user = db.session.execute(
+            db.select(User).filter_by(role="customer", is_active=True)
+            .where(~User.email.endswith("@deleted.invalid")).order_by(User.id)
+        ).scalars().first()
         if user is None:
-            pytest.skip("butuh minimal satu customer di database uji")
+            pytest.skip("butuh minimal satu customer aktif di database uji")
         user_id = user.id
     with client.session_transaction() as sess:
         sess["user_id"] = user_id

@@ -4,6 +4,7 @@ from datetime import timedelta
 import click
 from flask.cli import with_appcontext
 
+from audit import catat
 from extensions import db
 from models import (
     User, Brand, ProductGroup, Product, ProductColor, ProductSize,
@@ -32,6 +33,39 @@ def create_admin(email, name, password):
     db.session.add(admin)
     db.session.commit()
     click.echo(f"Admin {email} berhasil dibuat.")
+
+
+def _set_admin_active(email, active):
+    """Akun admin hanya bisa dinonaktifkan/diaktifkan dari server (#68), bukan dari halaman web."""
+    email = email.strip().lower()
+    user = db.session.execute(db.select(User).filter_by(email=email)).scalar_one_or_none()
+    if user is None or not user.is_admin:
+        raise click.ClickException("Akun admin dengan email itu tidak ditemukan.")
+    if active is False:
+        others = db.session.scalar(
+            db.select(db.func.count(User.id)).where(User.role == "admin", User.is_active.is_(True), User.id != user.id)
+        ) or 0
+        if others == 0:
+            raise click.ClickException("Ini satu-satunya admin aktif. Buat/aktifkan admin lain dulu.")
+    user.is_active = active
+    db.session.commit()
+    catat("user_activated" if active else "user_deactivated", email="cli", target_user_id=user.id, target_role="admin",
+          via="cli")
+    click.echo(f"Admin {email} {'diaktifkan' if active else 'dinonaktifkan'}.")
+
+
+@click.command("nonaktifkan-admin")
+@click.argument("email")
+@with_appcontext
+def deactivate_admin(email):
+    _set_admin_active(email, False)
+
+
+@click.command("aktifkan-admin")
+@click.argument("email")
+@with_appcontext
+def activate_admin(email):
+    _set_admin_active(email, True)
 
 
 # Data contoh untuk development: brand, model (grup varian), produk + warna + stok per ukuran

@@ -109,6 +109,11 @@
   "pending":               ("Menunggu verifikasi", "bg-amber-50 border-amber-700 text-amber-700"),
   "verified":              ("Terverifikasi", "bg-green-50 border-green-700 text-green-700"),
   "rejected":              ("Ditolak", "bg-red-50 border-red-700 text-red-700"),
+  "active":                ("Aktif", "bg-green-50 border-green-700 text-green-700"),
+  "inactive":              ("Nonaktif", "bg-neutral-100 border-neutral-400 text-neutral-600"),
+  "locked":                ("Terkunci", "bg-red-50 border-red-700 text-red-700"),
+  "admin":                 ("Admin", "bg-[#111] border-[#111] text-white"),
+  "customer":              ("Customer", "bg-white border-[#111] text-[#111]"),
 } %}
 {% macro order_tag(value, extra="") -%}
   {% set text, style = _ORDER_TAG.get(value, (value, "bg-white border-neutral-400 text-neutral-600")) %}
