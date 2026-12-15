@@ -64,6 +64,10 @@ class ProofForm(FlaskForm):
     submit = SubmitField("Kirim bukti bayar")
 
 
+class ReceivedForm(FlaskForm):
+    """Hanya CSRF: tombol "Pesanan diterima" (#66)."""
+
+
 class CancelOrderForm(FlaskForm):
     submit = SubmitField("Ya, batalkan pesanan")
 

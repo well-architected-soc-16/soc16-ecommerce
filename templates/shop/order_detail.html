@@ -20,6 +20,18 @@
 </div>
 <p class="mt-1 text-sm text-neutral-500">Dipesan {{ order.created_at | wib }} WIB</p>
 
+{% if order.status == 'shipped' %}
+  <form method="post" action="{{ url_for('order.confirm_received', order_number=order.order_number) }}"
+        class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border-[1.5px] border-ink bg-neutral-50 p-4 sm:p-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <p class="font-semibold text-ink">Paket sudah sampai?</p>
+      <p class="text-sm text-neutral-600">Tekan setelah barang kamu terima dan cek. Pesanan jadi Selesai dan kamu bisa memberi ulasan.</p>
+    </div>
+    <button class="shrink-0 inline-flex items-center justify-center rounded-full bg-ink px-5 py-2.5 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700 cursor-pointer">Pesanan diterima</button>
+  </form>
+{% endif %}
+
 {% if order.status == 'cancelled' %}
   <div class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="status">
     <p class="font-semibold">Pesanan dibatalkan{% if order.cancelled_at %} · {{ order.cancelled_at | wib }} WIB{% endif %}</p>

@@ -9,8 +9,10 @@ import os
 from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
 from sqlalchemy.orm import selectinload
 
+from audit import catat
 from extensions import db
-from models import Order, OrderItem, ProductSize
+from forms.checkout import ReceivedForm
+from models import Order, OrderItem, ProductSize, now_utc
 from payments import proof_path
 from routes.checkout import _own_order, order_bp
 
@@ -131,3 +133,31 @@ def order_proof(order_number):
                          download_name=f"bukti-{order.order_number}{ext}", max_age=0)
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+@order_bp.route("/pesanan/<order_number>/diterima", methods=["POST"])
+def confirm_received(order_number):
+    """Customer menandai pesanan Dikirim -> Selesai (#66). Hanya pemilik, hanya dari status shipped."""
+    if g.user is not None and g.user.is_admin:  # admin memakai halaman kelola pesanan, bukan route customer
+        catat("access_denied", user=g.user, path=request.path)
+        abort(403)
+    denied = _require_customer(url_for("order.order_detail", order_number=order_number))
+    if denied:
+        return denied
+    if not ReceivedForm().validate_on_submit():
+        abort(400)
+    back = request.form.get("dari") == "daftar"
+    target = url_for("order.list_orders", status="selesai") if back else url_for("order.order_detail", order_number=order_number)
+
+    order = _own_order(order_number, lock=True)  # 404 kalau bukan milik user; baris dikunci, status dibaca ulang
+    if order.status != "shipped":
+        db.session.rollback()
+        flash("Pesanan ini belum dikirim atau sudah selesai.", "error")
+        return redirect(target)
+    order.status = "completed"
+    order.completed_at = now_utc()
+    db.session.commit()
+    catat("order_status_changed", user=g.user, order_number=order.order_number,
+          status_from="shipped", status_to="completed", by="customer")
+    flash(f"Terima kasih! Pesanan {order.order_number} selesai. Yuk beri ulasan.", "success")
+    return redirect(target)

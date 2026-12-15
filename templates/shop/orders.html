@@ -57,6 +57,12 @@
             <a href="{{ url_for('order.pay', order_number=order.order_number) }}" class="{{ btn_dark }}">
               {{ 'Upload ulang bukti' if payment and payment.status == 'rejected' else 'Upload bukti bayar' }}</a>
           {% endif %}
+        {% elif order.status == 'shipped' %}
+          <form method="post" action="{{ url_for('order.confirm_received', order_number=order.order_number) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="dari" value="daftar">
+            <button class="{{ btn_dark }} cursor-pointer">Pesanan diterima</button>
+          </form>
         {% elif order.status == 'completed' and product and product.is_active %}
           <a href="{{ url_for('shop.detail', slug=product.slug) }}#ulasan" class="{{ btn_dark }}">Beri ulasan</a>
         {% endif %}
