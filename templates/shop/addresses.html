@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{# Buku alamat (#64). Hanya alamat milik user (routes/addresses.py). Tidak ada layar Figma; gaya mengikuti Pesanan saya. #}
+{% block title %}Alamat saya{% endblock %}
+
+{% set btn_dark = "inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700" %}
+{% set btn_light = "inline-flex items-center justify-center rounded-full border-[1.5px] border-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-ink hover:bg-neutral-100 cursor-pointer" %}
+
+{% block content %}
+<div class="max-w-3xl">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-display font-extrabold text-4xl md:text-5xl uppercase tracking-[0.75px] text-ink">Alamat saya</h1>
+      <p class="mt-1 text-sm text-neutral-600">{{ addresses | length }} dari {{ max_addresses }} alamat · alamat utama dipilih otomatis saat checkout</p>
+    </div>
+    {% if addresses | length < max_addresses %}
+      <a href="{{ url_for('address.create') }}" class="{{ btn_dark }}">+ Tambah alamat</a>
+    {% endif %}
+  </div>
+
+  {% if addresses %}
+    <ul class="mt-6 space-y-4">
+    {% for a in addresses %}
+      <li class="rounded-2xl border p-4 sm:p-5 {{ 'border-ink border-[1.5px]' if a.is_default else 'border-neutral-200' }}">
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="font-display font-bold text-lg uppercase tracking-[0.5px] text-ink break-all">{{ a.label }}</p>
+          {% if a.is_default %}<span class="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.55px] text-white">Utama</span>{% endif %}
+        </div>
+        <p class="mt-2 text-sm font-semibold text-ink break-words">{{ a.recipient_name }} · {{ a.recipient_phone }}</p>
+        <p class="mt-1 text-sm text-neutral-600 whitespace-pre-line break-words">{{ a.address }}</p>
+        <div class="mt-4 flex flex-wrap justify-end gap-2">
+          {% if not a.is_default %}
+            <form method="post" action="{{ url_for('address.make_default', address_id=a.id) }}">
+              {{ action_form.csrf_token }}
+              <button class="{{ btn_light }}">Jadikan utama</button>
+            </form>
+          {% endif %}
+          <a href="{{ url_for('address.edit', address_id=a.id) }}" class="{{ btn_light }}">Ubah</a>
+          <form method="post" action="{{ url_for('address.delete', address_id=a.id) }}">
+            {{ action_form.csrf_token }}
+            <button class="inline-flex items-center justify-center rounded-full border-[1.5px] border-red-700 px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-red-700 hover:bg-red-50 cursor-pointer"
+                    aria-label="Hapus alamat {{ a.label }}">Hapus</button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  {% else %}
+    <div class="mt-6 rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center">
+      <h2 class="font-display font-extrabold text-xl uppercase tracking-[0.75px] text-ink">Belum ada alamat</h2>
+      <p class="mt-2 text-sm text-neutral-600">Simpan alamat supaya checkout berikutnya tinggal pilih.</p>
+      <a href="{{ url_for('address.create') }}" class="mt-5 {{ btn_dark }}">+ Tambah alamat</a>
+    </div>
+  {% endif %}
+  <p class="mt-4 text-xs text-neutral-500">Mengubah atau menghapus alamat tidak mengubah pesanan yang sudah dibuat.</p>
+</div>
+{% endblock %}

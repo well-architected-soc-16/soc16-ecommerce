@@ -55,13 +55,59 @@
   {{ form.csrf_token }}
   <div class="space-y-6">
     <section class="rounded-2xl border border-neutral-200 p-5 sm:p-6" aria-labelledby="judul-alamat">
-      <h2 id="judul-alamat" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink mb-5">Alamat pengiriman</h2>
-      <div class="grid sm:grid-cols-2 gap-4">
-        {{ field(form.recipient_name, autocomplete="name") }}
-        {{ field(form.recipient_phone, "0812-3456-7890", autocomplete="tel") }}
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-5">
+        <h2 id="judul-alamat" class="font-display font-bold text-xl uppercase tracking-[0.6px] text-ink">Alamat pengiriman</h2>
+        {% if addresses %}<a href="{{ url_for('address.index') }}" class="text-sm text-ink underline underline-offset-2">Kelola alamat</a>{% endif %}
       </div>
-      <div class="mt-4 space-y-4">
-        {{ field(form.shipping_address, "Jalan, nomor, kelurahan, kota, kode pos", textarea=true, rows=2, autocomplete="street-address") }}
+      {% set picked = form.address_id.data or 'new' %}
+      {% if addresses %}
+        <div class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Pilih alamat">
+        {% for a in addresses %}
+          <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-neutral-300 p-4 cursor-pointer has-[:checked]:border-ink">
+            <input type="radio" name="address_id" value="{{ a.id }}" class="mt-1 w-4 h-4 accent-ink" {{ 'checked' if picked == a.id | string }}>
+            <span class="min-w-0">
+              <span class="flex flex-wrap items-center gap-2">
+                <span class="text-base font-semibold text-ink break-all">{{ a.label }}</span>
+                {% if a.is_default %}<span class="rounded-full bg-ink px-2 py-px text-[10px] font-semibold uppercase tracking-[0.5px] text-white">Utama</span>{% endif %}
+              </span>
+              <span class="block mt-0.5 text-sm text-ink break-words">{{ a.recipient_name }} · {{ a.recipient_phone }}</span>
+              <span class="block text-sm text-neutral-600 break-words line-clamp-2">{{ a.address }}</span>
+            </span>
+          </label>
+        {% endfor %}
+          <label class="flex items-start gap-3 rounded-xl border-[1.5px] border-dashed border-neutral-300 p-4 cursor-pointer has-[:checked]:border-ink has-[:checked]:border-solid">
+            <input type="radio" name="address_id" value="new" class="mt-1 w-4 h-4 accent-ink" {{ 'checked' if picked not in addresses | map(attribute='id') | map('string') | list }}>
+            <span><span class="block text-base font-semibold text-ink">+ Alamat baru</span>
+              <span class="block mt-0.5 text-sm text-neutral-600">Kirim ke alamat lain</span></span>
+          </label>
+        </div>
+      {% else %}
+        <input type="hidden" name="address_id" value="new">
+      {% endif %}
+      {{ _errors(form.address_id) }}
+
+      <div class="{{ 'mt-5 border-t border-neutral-200 pt-5' if addresses }}" data-alamat-baru>
+        <div class="grid sm:grid-cols-2 gap-4">
+          {{ field(form.recipient_name, autocomplete="name") }}
+          {{ field(form.recipient_phone, "0812-3456-7890", autocomplete="tel") }}
+        </div>
+        <div class="mt-4">
+          {{ field(form.shipping_address, "Jalan, nomor, kelurahan, kota, kode pos", textarea=true, rows=2, autocomplete="street-address") }}
+        </div>
+        {% if addresses | length < max_addresses %}
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label class="flex items-center gap-2 text-sm text-ink cursor-pointer">
+            {{ form.save_address(class="w-4 h-4 accent-ink") }} {{ form.save_address.label.text }}
+          </label>
+          <label class="flex items-center gap-2 text-sm text-neutral-600">
+            <span>Label</span>
+            {{ form.address_label(class="w-36 rounded-lg border border-neutral-300 px-2.5 py-1.5 text-sm text-ink outline-none focus:border-ink", maxlength=30, placeholder="Rumah") }}
+          </label>
+        </div>
+        {{ _errors(form.address_label) }}
+        {% endif %}
+      </div>
+      <div class="mt-4">
         {{ field(form.note, "Contoh: titip di satpam", textarea=true, rows=2) }}
       </div>
     </section>
@@ -139,4 +185,5 @@
   </aside>
 </form>
 <script src="{{ url_for('static', filename='js/ongkir.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/alamat-checkout.js') }}" defer></script>
 {% endblock %}

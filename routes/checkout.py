@@ -22,10 +22,12 @@ from audit import catat
 from extensions import db
 from forms.checkout import CancelOrderForm, CheckoutForm, ProofForm
 from models import (
-    Cart, CartItem, Order, OrderItem, Payment, Product, ProductSize, SHIPPING_METHODS, color_label, now_utc,
+    MAX_ADDRESSES, Address, Cart, CartItem, Order, OrderItem, Payment, Product, ProductSize, SHIPPING_METHODS,
+    color_label, now_utc,
 )
 import midtrans_gateway as gw
 from payments import ProofError, delete_proof, save_proof
+from routes.addresses import save_new_address, user_addresses
 from routes.cart import _require_customer
 
 log = logging.getLogger(__name__)
@@ -170,9 +172,11 @@ def checkout():
 
     form = CheckoutForm()
     form.method.choices = _method_choices()
-    if form.validate_on_submit():
+    addresses = user_addresses(g.user.id)
+    if form.validate_on_submit() and _apply_saved_address(form):
         try:
             order = place_order(form)
+            saved = _save_typed_address(form)
             db.session.commit()
         except CheckoutError as e:
             db.session.rollback()
@@ -185,6 +189,8 @@ def checkout():
         catat("order_created", user=g.user, order_number=order.order_number,
               total=str(order.total_amount), items=len(order.items), method=form.method.data,
               courier=order.courier, shipping_cost=str(order.shipping_cost))
+        if saved is False:
+            flash(f"Buku alamat sudah penuh ({MAX_ADDRESSES}), alamat ini tidak disimpan.", "info")
         flash(f"Pesanan {order.order_number} berhasil dibuat.", "success")
         return redirect(url_for("order.pay", order_number=order.order_number))
 
@@ -196,7 +202,11 @@ def checkout():
         flash("Perbaiki item yang ditandai merah sebelum checkout.", "error")
         return redirect(url_for("cart.index"))
 
-    if not form.is_submitted():  # isi awal dari profil
+    if not form.is_submitted():
+        if addresses:  # alamat utama terpilih otomatis
+            form.address_id.data = str(addresses[0].id)
+        else:  # belum punya buku alamat: isi awal dari profil, tawarkan simpan
+            form.save_address.data = True
         form.recipient_name.data = g.user.name
         form.recipient_phone.data = g.user.phone or ""
         form.shipping_address.data = g.user.address or ""
@@ -205,7 +215,38 @@ def checkout():
     subtotal = sum((line["subtotal"] for line in lines), 0)
     chosen = SHIPPING_METHODS.get(form.courier.data) or SHIPPING_METHODS["store"]
     return render_template("shop/checkout.html", form=form, lines=lines, subtotal=subtotal,
-                           shipping=SHIPPING_METHODS, shipping_cost=chosen["cost"])
+                           shipping=SHIPPING_METHODS, shipping_cost=chosen["cost"],
+                           addresses=addresses, max_addresses=MAX_ADDRESSES)
+
+
+def _apply_saved_address(form):
+    """Alamat tersimpan dipilih -> salin datanya ke form (snapshot ke orders). Hanya milik user sendiri.
+
+    Mengembalikan False (dengan pesan di form) bila id bukan alamat milik user ini (IDOR ditolak).
+    """
+    if not form.uses_saved_address():
+        return True
+    address = db.session.execute(
+        db.select(Address).filter_by(id=int(form.address_id.data) if form.address_id.data.isdigit() else -1,
+                                     user_id=g.user.id)
+    ).scalar_one_or_none()
+    if address is None:
+        form.address_id.errors = ["Alamat tidak ditemukan. Pilih alamat lain atau isi alamat baru."]
+        return False
+    form.recipient_name.data = address.recipient_name
+    form.recipient_phone.data = address.recipient_phone
+    form.shipping_address.data = address.address
+    return True
+
+
+def _save_typed_address(form):
+    """Alamat baru + centang simpan -> masuk buku alamat. None: tidak diminta; False: buku penuh. Belum commit."""
+    if form.uses_saved_address() or not form.save_address.data:
+        return None
+    label = (form.address_label.data or "").strip() or "Alamat"
+    saved = save_new_address(g.user.id, label, form.recipient_name.data.strip(), form.recipient_phone.data.strip(),
+                             form.shipping_address.data.strip())
+    return False if saved is None else saved
 
 
 @order_bp.route("/pesanan/<order_number>/bayar", methods=["GET", "POST"])

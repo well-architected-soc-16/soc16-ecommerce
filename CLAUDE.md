@@ -125,6 +125,14 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
   ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
 
+## Buku alamat (#64)
+
+- Tabel `addresses` (`models/address.py`), route `routes/addresses.py` (`/akun/alamat`): hanya customer, semua query
+  `id` + `user_id` (alamat orang lain 404), maks `MAX_ADDRESSES` = 5, satu alamat utama (UNIQUE parsial
+  `uq_addresses_user_id_default`; baris user dikunci FOR UPDATE saat tambah/jadikan utama).
+- Checkout: `address_id` = id alamat tersimpan atau `new`; data penerima **disalin** ke `orders` (snapshot, tanpa FK),
+  id milik user lain ditolak "Alamat tidak ditemukan". Alamat baru bisa disimpan (`save_address`).
+
 ## Audit log
 
 - Panggil `catat("event_name", user=..., **detail)` untuk aksi penting. Event & key detail bahasa Inggris.

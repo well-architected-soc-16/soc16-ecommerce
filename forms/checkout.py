@@ -1,6 +1,6 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
-from wtforms import RadioField, StringField, SubmitField, TextAreaField
+from wtforms import BooleanField, RadioField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, Regexp
 
 from models import SHIPPING_METHODS, TRACKING_PATTERN
@@ -24,6 +24,10 @@ class CheckoutForm(FlaskForm):
         validators=[DataRequired(message="Alamat wajib diisi."), Length(min=10, max=500, message="Alamat 10–500 karakter")],
     )
     note = TextAreaField("Catatan untuk penjual (opsional)", validators=[Optional(), Length(max=500)])
+    # Buku alamat (#64): id alamat tersimpan atau "new". Kepemilikan dicek di route (user_id), bukan di sini.
+    address_id = StringField(default="new", filters=[lambda v: (v or "new").strip()], validators=[Length(max=12)])
+    save_address = BooleanField("Simpan ke buku alamat")
+    address_label = StringField("Label alamat", default="Rumah", validators=[Optional(), Length(max=30, message="Label maks 30 karakter")])
     # Kurir (#62): whitelist dari SHIPPING_METHODS; ongkirnya diambil server dari tabel yang sama, bukan dari form
     courier = RadioField(
         "Kurir",
@@ -40,6 +44,18 @@ class CheckoutForm(FlaskForm):
         validators=[DataRequired(message="Pilih metode pembayaran.")],
     )
     submit = SubmitField("Buat pesanan")
+
+    def uses_saved_address(self):
+        return self.address_id.data != "new"
+
+    def validate(self, extra_validators=None):
+        if self.uses_saved_address():
+            # Data penerima diambil server dari alamat tersimpan milik user, jadi isian manual tidak wajib
+            for f in (self.recipient_name, self.recipient_phone, self.shipping_address):
+                f.validators = [Optional()]
+            if not self.address_id.data.isdigit():
+                self.address_id.data = "invalid"
+        return super().validate(extra_validators)
 
 
 class ProofForm(FlaskForm):

@@ -55,6 +55,7 @@ def create_app(test_config=None):
     import routes.admin_payments  # noqa: F401  (route verifikasi pembayaran di admin_bp)
     from routes.shop import shop_bp
     from routes.wishlist import wishlist_bp, wishlist_ids
+    from routes.addresses import address_bp
     from routes.cart import cart_bp, cart_count
     from routes.checkout import order_bp
     import routes.orders  # noqa: F401  (Pesanan saya & detail di order_bp)
@@ -63,6 +64,7 @@ def create_app(test_config=None):
     app.register_blueprint(admin_bp)
     app.register_blueprint(shop_bp)
     app.register_blueprint(wishlist_bp)
+    app.register_blueprint(address_bp)
     app.register_blueprint(cart_bp)
     app.register_blueprint(order_bp)
 
