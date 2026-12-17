@@ -70,6 +70,9 @@ def create_app(test_config=None):
     app.register_blueprint(cart_bp)
     app.register_blueprint(order_bp)
 
+    from errors import register_error_pages
+    register_error_pages(app)  # 400/403/404/405/500 (#72)
+
     # File terlalu besar (MAX_CONTENT_LENGTH): kembali ke halaman upload dengan pesan, bukan halaman 413 polos
     from flask import flash, redirect, request
     from werkzeug.exceptions import RequestEntityTooLarge
