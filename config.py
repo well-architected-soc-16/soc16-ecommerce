@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -21,6 +22,9 @@ class Config:
     # Secure: cookie sesi hanya dikirim lewat HTTPS. Wajib 1 di server (di belakang Nginx TLS);
     # 0 di laptop karena flask run memakai http://127.0.0.1.
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+    # Sesi habis setelah 30 menit tanpa aktivitas (#74, Figma 4.09). Flask memeriksa umur cookie di server
+    # (tanda tangan berstempel waktu); tiap request memperbarui umurnya (SESSION_REFRESH_EACH_REQUEST).
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=int(os.environ.get("SESSION_IDLE_MINUTES", "30")))
 
     AUDIT_LOG_PATH = os.environ.get("AUDIT_LOG_PATH", "logs/audit.log")
     TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"

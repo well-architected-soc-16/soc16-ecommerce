@@ -129,6 +129,15 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
   ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
 
+## Profil & sesi (#74)
+
+- `/profil`: customer = Pengaturan (tab pribadi: nama/HP; tab akun: email baca-saja + ganti password; tab Alamat ->
+  buku alamat). Admin = profil baca-saja (Figma 4.09); POST ubah profil/password oleh admin -> 403.
+- Ganti password: password lama salah dihitung seperti login gagal (kunci setelah `MAX_FAILED`). Sesi menyimpan
+  `pwt` = HMAC(SECRET_KEY, password_hash); setelah password diganti, sesi di perangkat lain tidak cocok -> keluar.
+- Sesi permanen dengan `PERMANENT_SESSION_LIFETIME` 30 menit diam (`SESSION_IDLE_MINUTES`), dicek server (cookie
+  bertanda tangan + stempel waktu). Jenis kelamin/tanggal lahir/foto profil di Figma sengaja tidak dibuat.
+
 ## Buku alamat (#64)
 
 - Tabel `addresses` (`models/address.py`), route `routes/addresses.py` (`/akun/alamat`): hanya customer, semua query
@@ -146,6 +155,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
   Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
   tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+  Profil (#74): `profile_updated` (`fields`), `password_changed` (`via`: cli dari server), `password_change_failed`.
   Ulasan (#70): `review_created`, `review_updated`, `review_deleted` (`product_id`, `review_id`, `rating`, `photos`).
 - **Akun admin lain** tidak bisa dinonaktifkan/diaktifkan/dihapus dari web (403, least privilege), hanya buka kunci;
   pakai `flask nonaktifkan-admin <email>` / `flask aktifkan-admin <email>` di server (admin aktif terakhir ditolak).
@@ -180,6 +190,7 @@ flask --app app db upgrade
 flask --app app seed                  # data contoh + ulasan (hanya jika tabel produk kosong)
 flask --app app seed-ulasan           # ulasan contoh untuk DB dev yang sudah berisi (sekali saja)
 flask --app app buat-admin
+flask --app app ganti-password-admin <email> # password admin hanya diganti dari server (#74)
 flask --app app nonaktifkan-admin <email>   # akun admin hanya diubah dari server (#68)
 flask --app app aktifkan-admin <email>
 ```
