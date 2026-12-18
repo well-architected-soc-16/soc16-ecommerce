@@ -15,6 +15,7 @@ from forms.checkout import AdminCancelOrderForm, OrderStatusForm
 from models import SHIPPING_METHODS, Order, OrderItem, Payment, User, now_utc
 from routes.admin import admin_bp
 from routes.checkout import _midtrans_cancel_blocked, restock_and_cancel
+from routes.orders import INVOICE_STATUSES, render_invoice
 
 PER_PAGE = 20
 SEARCH_MAX = 100
@@ -123,7 +124,14 @@ def order_detail(order_number):
         flow=FLOW,
         history=_history(order),
         shipping=SHIPPING_METHODS.get(order.courier),
+        has_invoice=order.status in INVOICE_STATUSES,
     )
+
+
+@admin_bp.route("/pesanan/<order_number>/nota")
+def order_invoice(order_number):
+    order = _order(order_number)
+    return render_invoice(order, url_for("admin.order_detail", order_number=order.order_number))
 
 
 @admin_bp.route("/pesanan/<order_number>/status", methods=["POST"])

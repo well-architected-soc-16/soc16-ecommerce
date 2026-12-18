@@ -37,6 +37,11 @@ class Config:
     # Nginx: client_max_body_size minimal 8m.
     MAX_CONTENT_LENGTH = 7 * 1024 * 1024
 
+    # Kop nota pesanan (#75, Figma 3.15). Telepon/situs kosong = barisnya tidak ditampilkan.
+    STORE_ADDRESS = os.environ.get("STORE_ADDRESS") or "Jl. Ahmad Yani, Batam Kota 29461"
+    STORE_PHONE = os.environ.get("STORE_PHONE", "")
+    STORE_SITE = os.environ.get("STORE_SITE", "")
+
     # Rekening tujuan transfer (Figma 3.05). Kosong = tampil teks contoh "Bank ••• · 000 0000 000".
     BANK_NAME = os.environ.get("BANK_NAME", "")
     BANK_ACCOUNT = os.environ.get("BANK_ACCOUNT", "")

@@ -85,3 +85,10 @@
 .rating-input label:hover,
 .rating-input label:hover ~ label { color: #FACC15; } /* = text-yellow-400 bintang tampilan */
 .rating-input input:focus-visible + label { outline: 2px solid #111111; outline-offset: 2px; border-radius: 4px; }
+
+/* Nota pesanan A4 (#75): ukuran kertas & warna latar tetap tercetak */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .nota-halaman { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .nota-kertas { max-width: none; }
+}
