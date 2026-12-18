@@ -7,10 +7,42 @@ from flask.cli import with_appcontext
 from audit import catat
 from extensions import db
 from models import (
-    User, Brand, ProductGroup, Product, ProductColor, ProductSize,
+    AuditLog, User, Brand, ProductGroup, Product, ProductColor, ProductSize,
     Order, OrderItem, Review, color_label, now_utc,
 )
 from utils import buat_slug
+
+
+LOG_RETENTION_DAYS = 90  # tercantum di halaman /kebijakan (#80)
+PURGE_BATCH = 5000
+
+
+@click.command("hapus-log-lama")
+@click.option("--hari", default=LOG_RETENTION_DAYS, show_default=True, type=click.IntRange(min=30),
+              help="Hapus log audit yang lebih tua dari sekian hari (minimal 30).")
+@click.option("--coba", is_flag=True, help="Hanya hitung, tidak menghapus.")
+@with_appcontext
+def purge_audit_log(hari, coba):
+    """Retensi log audit (#80). Jalankan harian lewat cron/systemd timer di srv-web.
+    Dihapus bertahap per 5000 baris supaya tabel tidak terkunci lama."""
+    cutoff = now_utc() - timedelta(days=hari)
+    old = db.select(AuditLog.id).where(AuditLog.created_at < cutoff)
+    total = db.session.scalar(db.select(db.func.count()).select_from(old.subquery())) or 0
+    if coba:
+        click.echo(f"{total} baris log audit lebih tua dari {hari} hari (tidak dihapus, mode --coba).")
+        return
+    deleted = 0
+    while True:
+        ids = db.session.execute(old.order_by(AuditLog.id).limit(PURGE_BATCH)).scalars().all()
+        if not ids:
+            break
+        db.session.execute(db.delete(AuditLog).where(AuditLog.id.in_(ids)))
+        db.session.commit()
+        deleted += len(ids)
+    # Dicatat SETELAH penghapusan supaya catatan ini sendiri tidak ikut terhapus
+    catat("audit_log_purged", email="cli", rows=deleted, older_than_days=hari,
+          cutoff=cutoff.isoformat(timespec="seconds"), via="cli")
+    click.echo(f"{deleted} baris log audit lebih tua dari {hari} hari dihapus.")
 
 
 @click.command("buat-admin")

@@ -23,9 +23,8 @@
       <p class="{{ judul }}">Informasi</p>
       <ul class="space-y-2">
         <li><a href="{{ url_for('shop.catalog') }}" class="{{ tautan }}">Semua produk</a></li>
-        {# Halaman kebijakan & pengembalian belum dibuat #}
-        <li><a href="#" class="{{ tautan }}">Kebijakan</a></li>
-        <li><a href="#" class="{{ tautan }}">Pengembalian</a></li>
+        <li><a href="{{ url_for('shop.policy') }}" class="{{ tautan }}">Kebijakan</a></li>
+        <li><a href="{{ url_for('shop.policy', _anchor='pengembalian') }}" class="{{ tautan }}">Pengembalian</a></li>
         {% if not g.user %}<li><a href="{{ url_for('auth.register') }}" class="{{ tautan }}">Buat akun</a></li>{% endif %}
       </ul>
     </div>

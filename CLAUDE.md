@@ -129,6 +129,18 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
   ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
 
+## Kebijakan & retensi log (#80)
+
+- `/kebijakan` (shop_bp, Figma 3.10): Privasi, Keamanan transaksi, Pengembalian, Log aktivitas. Angka (kunci akun,
+  sesi diam, retensi log) diambil dari kode (`MAX_FAILED`, `LOCK_DURATION`, `PERMANENT_SESSION_LIFETIME`,
+  `LOG_RETENTION_DAYS`) supaya halaman tidak bohong bila nilainya diubah. Ubah `POLICY_UPDATED` di `routes/shop.py`
+  setiap isi kebijakan berubah. Tautan di footer & halaman daftar.
+- `flask hapus-log-lama`: hapus `audit_logs` > 90 hari (minimal `--hari 30`), bertahap per 5000 baris, lalu catat
+  `audit_log_purged` (`rows`, `older_than_days`, `cutoff`). File `logs/audit.log` dirotasi per ukuran (5 x 5 MB), bukan per hari.
+- Deploy: jadwalkan harian di srv-web, mis. cron user aplikasi
+  `15 2 * * * cd /srv/pururuna && .venv/bin/flask --app app hapus-log-lama >> logs/retensi.log 2>&1`
+  (versi Docker: `docker compose run --rm web flask --app app hapus-log-lama`).
+
 ## Laporan transaksi (#78)
 
 - `/admin/laporan` + `/admin/laporan/export.csv` (`routes/admin_reports.py`, ikut `require_admin`). Penjualan =
@@ -175,6 +187,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
   Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
   tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+  Retensi (#80): `audit_log_purged` (`rows`, `older_than_days`, `cutoff`, `via`: cli).
   Laporan (#78): `report_exported` (`date_from`, `date_to`, `rows`, `format`).
   Profil (#74): `profile_updated` (`fields`), `password_changed` (`via`: cli dari server), `password_change_failed`.
   Ulasan (#70): `review_created`, `review_updated`, `review_deleted` (`product_id`, `review_id`, `rating`, `photos`).
@@ -212,6 +225,7 @@ flask --app app seed                  # data contoh + ulasan (hanya jika tabel p
 flask --app app seed-ulasan           # ulasan contoh untuk DB dev yang sudah berisi (sekali saja)
 flask --app app buat-admin
 flask --app app ganti-password-admin <email> # password admin hanya diganti dari server (#74)
+flask --app app hapus-log-lama [--hari 90] [--coba]  # retensi log audit, jalankan harian (cron) di server (#80)
 flask --app app nonaktifkan-admin <email>   # akun admin hanya diubah dari server (#68)
 flask --app app aktifkan-admin <email>
 ```

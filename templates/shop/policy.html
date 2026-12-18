@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{# Kebijakan — Figma 3.10 (#80). Setiap poin harus sesuai perilaku aplikasi yang sebenarnya;
+   angka (kunci akun, sesi, retensi log) diambil dari kode, bukan ditulis tangan. #}
+{% block title %}Kebijakan{% endblock %}
+{% set sections = [
+  ("privasi", "Privasi"),
+  ("keamanan", "Keamanan transaksi"),
+  ("pengembalian", "Pengembalian"),
+  ("log", "Log aktivitas"),
+] %}
+{% set h2 = "font-display font-extrabold text-[28px] leading-8 uppercase tracking-[0.4px] text-ink" %}
+{% macro point(text) -%}
+  <li class="flex gap-3 text-base leading-[26px] text-neutral-700"><span class="text-neutral-400" aria-hidden="true">—</span><span>{{ text }}</span></li>
+{%- endmacro %}
+
+{% block content %}
+<div class="max-w-[1000px]">
+  <h1 class="font-display font-extrabold text-4xl md:text-5xl uppercase tracking-[0.5px] text-ink">Kebijakan</h1>
+  <p class="mt-1 text-sm text-neutral-500">Terakhir diperbarui {{ updated }}</p>
+
+  <nav class="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-b border-neutral-200 pb-3" aria-label="Bagian kebijakan">
+    {% for key, label in sections %}
+      <a href="#{{ key }}" class="text-sm font-medium text-neutral-600 hover:text-ink underline-offset-4 hover:underline">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="mt-8 space-y-10">
+    <section id="privasi" class="scroll-mt-24" aria-labelledby="judul-privasi">
+      <h2 id="judul-privasi" class="{{ h2 }}">Privasi</h2>
+      <ul class="mt-4 space-y-2">
+        {{ point("Kami hanya menyimpan data yang dibutuhkan untuk belanja: nama, email, nomor HP, dan alamat pengiriman.") }}
+        {{ point("Bukti transfer dan foto ulasan disimpan di server, di luar folder publik; bukti transfer hanya bisa dibuka oleh kamu dan admin.") }}
+        {{ point("Password disimpan dalam bentuk hash, tidak bisa dibaca siapa pun, termasuk admin.") }}
+        {{ point("Pembayaran otomatis diproses Midtrans (mode uji/sandbox); data kartu atau rekeningmu tidak disimpan di Pururuna.") }}
+        {{ point("Data tidak dijual atau dibagikan ke pihak lain.") }}
+        {{ point("Akun yang dihapus admin dianonimkan: nama dan email diganti, riwayat pesanan tetap disimpan untuk pembukuan.") }}
+      </ul>
+    </section>
+
+    <section id="keamanan" class="scroll-mt-24" aria-labelledby="judul-keamanan">
+      <h2 id="judul-keamanan" class="{{ h2 }}">Keamanan transaksi</h2>
+      <ul class="mt-4 space-y-2">
+        {{ point("Setiap pembayaran diverifikasi sebelum pesanan diproses: transfer bank dicek admin, pembayaran Midtrans dicek langsung ke server Midtrans.") }}
+        {{ point("Harga, ongkir, dan total dihitung ulang oleh server, bukan dari browser.") }}
+        {{ point("Akun terkunci otomatis " ~ lock_minutes ~ " menit setelah " ~ max_failed ~ " kali salah password.") }}
+        {{ point("Kamu otomatis keluar setelah " ~ idle_minutes ~ " menit tidak aktif; setelah ganti password, perangkat lain ikut keluar.") }}
+        {{ point("Pesanan, nota, dan bukti bayar hanya bisa dibuka oleh pemiliknya dan admin.") }}
+      </ul>
+    </section>
+
+    <section id="pengembalian" class="scroll-mt-24" aria-labelledby="judul-pengembalian">
+      <h2 id="judul-pengembalian" class="{{ h2 }}">Pengembalian</h2>
+      <ul class="mt-4 space-y-2">
+        {{ point("Penukaran ukuran maksimal 3 hari setelah barang diterima.") }}
+        {{ point("Barang harus utuh, belum dipakai, dengan kotak dan label asli.") }}
+        {% if config.WA_TOKO %}
+          <li class="flex gap-3 text-base leading-[26px] text-neutral-700"><span class="text-neutral-400" aria-hidden="true">—</span>
+            <span>Hubungi admin lewat <a href="https://wa.me/{{ config.WA_TOKO }}" target="_blank" rel="noopener noreferrer" class="text-ink underline underline-offset-2">WhatsApp toko</a> untuk memulai penukaran.</span></li>
+        {% else %}
+          {{ point("Hubungi admin lewat WhatsApp toko untuk memulai penukaran.") }}
+        {% endif %}
+      </ul>
+    </section>
+
+    <section id="log" class="scroll-mt-24" aria-labelledby="judul-log">
+      <h2 id="judul-log" class="{{ h2 }}">Log aktivitas</h2>
+      <ul class="mt-4 space-y-2">
+        {{ point("Aktivitas login dicatat untuk keamanan akun: waktu, alamat IP, browser, dan berhasil/gagal.") }}
+        {{ point("Aktivitas penting lain juga dicatat, misalnya perubahan pesanan, verifikasi pembayaran, dan ganti password.") }}
+        {{ point("Log dihapus otomatis setelah " ~ retention_days ~ " hari.") }}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

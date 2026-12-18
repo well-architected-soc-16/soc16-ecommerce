@@ -99,13 +99,15 @@ def create_app(test_config=None):
     )
 
     from commands import (
-        activate_admin, change_admin_password, create_admin, deactivate_admin, seed, seed_reviews_command,
+        activate_admin, change_admin_password, create_admin, deactivate_admin, purge_audit_log, seed,
+        seed_reviews_command,
     )
     app.cli.add_command(create_admin)
     app.cli.add_command(deactivate_admin)
     app.cli.add_command(activate_admin)
     app.cli.add_command(change_admin_password)
     app.cli.add_command(seed)
+    app.cli.add_command(purge_audit_log)
     app.cli.add_command(seed_reviews_command)
 
     @app.template_filter("rupiah")
