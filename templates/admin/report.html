@@ -1,0 +1,175 @@
+{% extends "admin/_layout.html" %}
+{# Laporan transaksi — Figma 4.08 (#78). Grafik batang murni CSS (tanpa library JS), tinggi dihitung server. #}
+{% from "components/misc.html" import order_tag %}
+{% from "components/buttons.html" import link_button, button %}
+{% block title %}Laporan transaksi{% endblock %}
+{% set panel = "bg-white rounded-2xl border-[1.5px] border-[#111]" %}
+{% set h2 = "font-display font-extrabold text-2xl uppercase tracking-[0.4px] text-[#111]" %}
+{% set range_args = {'rentang': quick} if quick else {'dari': start.isoformat(), 'sampai': end.isoformat()} %}
+{% block content %}
+<nav class="print:hidden text-sm text-neutral-500" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}" class="underline underline-offset-2 hover:text-[#111]">Dashboard</a>
+  <span class="mx-1.5 text-neutral-400" aria-hidden="true">/</span>
+  <span class="font-medium text-[#111]" aria-current="page">Laporan transaksi</span>
+</nav>
+
+<div class="mt-3 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="font-display font-extrabold text-4xl md:text-5xl leading-none uppercase tracking-[0.5px] text-[#111]">Laporan transaksi</h1>
+    <p class="mt-1.5 text-base text-neutral-600">Rekap penjualan dari pesanan berstatus Dibayar, Dikirim, dan Selesai · <span class="font-medium text-[#111]">{{ period_label }}</span></p>
+  </div>
+  <div class="print:hidden flex flex-wrap gap-2">
+    {{ link_button("Export CSV", url_for('admin.report_export', **range_args), kind="admin") }}
+    <button type="button" data-cetak class="inline-flex items-center justify-center rounded-full font-display font-bold uppercase cursor-pointer transition-colors gap-2 px-[18px] py-2.5 text-[15px] tracking-[0.9px] border-[1.5px] bg-white border-[#111] text-[#111] hover:bg-neutral-100 active:bg-neutral-200">Cetak</button>
+  </div>
+</div>
+
+<div class="print:hidden mt-6 flex flex-col xl:flex-row xl:items-center gap-3">
+  <form method="get" action="{{ url_for('admin.report') }}" class="flex flex-wrap items-center gap-2 text-sm">
+    <label for="dari" class="text-neutral-600">Dari</label>
+    <input id="dari" type="date" name="dari" value="{{ start.isoformat() }}" max="{{ today.isoformat() }}" required
+           class="rounded-xl border border-neutral-400 bg-white px-3 py-2 outline-none focus:border-[#111]">
+    <label for="sampai" class="text-neutral-600">sampai</label>
+    <input id="sampai" type="date" name="sampai" value="{{ end.isoformat() }}" max="{{ today.isoformat() }}" required
+           class="rounded-xl border border-neutral-400 bg-white px-3 py-2 outline-none focus:border-[#111]">
+    {{ button("Tampilkan", kind="admin_outline", extra="!py-2") }}
+  </form>
+  <div class="flex flex-wrap gap-1.5 xl:ml-auto" aria-label="Pintasan rentang">
+    {% for key, label in quick_ranges.items() %}
+      {% set on = key == quick %}
+      <a href="{{ url_for('admin.report', rentang=key) }}" {{ 'aria-current="true"' | safe if on }}
+         class="rounded-full border-[1.5px] border-[#111] px-3.5 py-1.5 font-display font-bold text-sm uppercase tracking-[0.84px]
+                {{ 'bg-[#111] text-white' if on else 'bg-white text-[#111] hover:bg-neutral-100' }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% if note %}<p class="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">{{ note }}</p>{% endif %}
+
+<section class="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Ringkasan">
+  {% set card = panel ~ " p-5" %}
+  <div class="{{ card }}">
+    <p class="text-sm text-neutral-600">Total penjualan</p>
+    <p class="mt-1 font-display font-extrabold text-[26px] sm:text-[32px] leading-9 text-[#111] break-words">{{ summary.total | rupiah }}</p>
+    <p class="mt-1 text-[13px] {{ 'text-green-700' if summary.change and summary.change > 0 else ('text-red-700' if summary.change and summary.change < 0 else 'text-neutral-500') }}">
+      {% if summary.change is none %}Periode sebelumnya belum ada penjualan
+      {% else %}{{ '+' if summary.change > 0 }}{{ summary.change }}% dari periode sebelumnya{% endif %}</p>
+  </div>
+  <div class="{{ card }}">
+    <p class="text-sm text-neutral-600">Jumlah pesanan</p>
+    <p class="mt-1 font-display font-extrabold text-[26px] sm:text-[32px] leading-9 text-[#111]">{{ summary.count }}</p>
+    <p class="mt-1 text-[13px] text-neutral-500">{{ summary.cancelled }} dibatalkan (tidak dihitung)</p>
+  </div>
+  <div class="{{ card }}">
+    <p class="text-sm text-neutral-600">Produk terjual</p>
+    <p class="mt-1 font-display font-extrabold text-[26px] sm:text-[32px] leading-9 text-[#111]">{{ summary.pairs }} pasang</p>
+    <p class="mt-1 text-[13px] text-neutral-500">dari {{ summary.product_count }} produk</p>
+  </div>
+  <div class="{{ card }}">
+    <p class="text-sm text-neutral-600">Rata-rata per pesanan</p>
+    <p class="mt-1 font-display font-extrabold text-[26px] sm:text-[32px] leading-9 text-[#111] break-words">{{ summary.average | rupiah }}</p>
+    <p class="mt-1 text-[13px] text-neutral-500">total ÷ jumlah pesanan</p>
+  </div>
+</section>
+
+<div class="mt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+  <section class="{{ panel }} min-w-0 p-5 sm:p-6" aria-labelledby="judul-grafik">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="judul-grafik" class="{{ h2 }}">Penjualan per {{ 'hari' if chart.daily else 'bulan' }}</h2>
+      <p class="text-sm text-neutral-500">{{ period_label }}</p>
+    </div>
+    <div class="mt-5 overflow-x-auto">
+      {% set wide = 'min-w-[860px]' if (chart.bars | length) > 31 else '' %}
+      <ol class="flex items-end gap-1 h-48 border-b border-neutral-300 {{ wide }}" aria-label="Grafik penjualan">
+        {% for bar in chart.bars %}
+          <li class="flex-1 h-full flex flex-col justify-end" title="{{ bar.full }}: {{ bar.amount | rupiah }}">
+            <span class="sr-only">{{ bar.full }}: {{ bar.amount | rupiah }}</span>
+            <span class="block w-full rounded-t {{ "bg-[#111]" if bar.amount else "bg-neutral-200" }} bar-h-{{ bar.height }}" aria-hidden="true"></span>
+          </li>
+        {% endfor %}
+      </ol>
+      <ol class="flex gap-1 mt-1.5 {{ wide }}" aria-hidden="true">
+        {% for bar in chart.bars %}
+          {% set n = chart.bars | length %}
+          {% set key_label = loop.first or loop.index % 5 == 0 %}
+          <li class="flex-1 min-w-0 text-center text-[11px] text-neutral-500">{% if key_label %}{{ bar.label }}{% elif n <= 31 %}<span class="{{ 'hidden sm:inline' if n > 15 }}">{{ bar.label }}</span>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </div>
+    <p class="mt-3 text-[13px] text-neutral-500">
+      Tinggi batang = total rupiah per {{ 'hari' if chart.daily else 'bulan' }}{% if chart.peak %} · tertinggi {{ chart.peak.full }}: {{ chart.peak.amount | rupiah }}{% endif %}</p>
+  </section>
+
+  <section class="{{ panel }} min-w-0 p-5 sm:p-6" aria-labelledby="judul-terlaris">
+    <h2 id="judul-terlaris" class="{{ h2 }}">Produk terlaris</h2>
+    <ol class="mt-4 space-y-3">
+      {% for p in summary.best %}
+        <li class="flex items-center gap-3">
+          <span class="w-6 font-display font-extrabold text-lg text-neutral-400">{{ loop.index }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[15px] leading-5 font-medium text-[#111] break-words">{{ p.name }}</p>
+            <p class="text-xs text-neutral-500">{{ p.qty }} psg</p>
+          </div>
+          <span class="text-[15px] font-semibold text-[#111] whitespace-nowrap">{{ p.revenue | rupiah }}</span>
+        </li>
+      {% else %}
+        <li class="text-sm text-neutral-500">Belum ada penjualan di periode ini.</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+
+<section class="mt-6" aria-labelledby="judul-rincian">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="judul-rincian" class="{{ h2 }}">Rincian transaksi</h2>
+    <p class="text-sm text-neutral-500">{{ summary.count }} transaksi</p>
+  </div>
+  <div class="mt-3 relative overflow-x-auto {{ panel }}">
+    <table class="w-full min-w-[760px] text-left">
+      <thead class="bg-neutral-100 border-b-[1.5px] border-[#111]">
+        <tr class="font-display font-bold text-[13px] leading-4 uppercase tracking-[1.04px] text-neutral-600">
+          <th scope="col" class="px-4 py-3 w-[130px]">Tanggal</th>
+          <th scope="col" class="px-4 py-3 w-[150px]">No. pesanan</th>
+          <th scope="col" class="px-4 py-3">Customer</th>
+          <th scope="col" class="px-4 py-3 w-[90px] text-right">Barang</th>
+          <th scope="col" class="px-4 py-3 w-[160px] text-right">Total</th>
+          <th scope="col" class="px-4 py-3 w-[120px]">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for o in rows %}
+        <tr class="{{ 'border-t border-neutral-200' if not loop.first }}">
+          <td class="px-4 py-3 text-sm text-neutral-600 whitespace-nowrap">{{ sold_time(o).strftime('%d-%m-%Y') }}</td>
+          <td class="px-4 py-3 font-mono text-sm whitespace-nowrap"><a href="{{ url_for('admin.order_detail', order_number=o.order_number) }}" class="text-[#111] underline underline-offset-2">{{ o.order_number }}</a></td>
+          <td class="px-4 py-3 text-[15px] text-[#111] break-words">{{ o.user.name if o.user else '-' }}</td>
+          <td class="px-4 py-3 text-[15px] text-right">{{ o.items | sum(attribute='quantity') }}</td>
+          <td class="px-4 py-3 text-[15px] text-right font-semibold text-[#111] whitespace-nowrap">{{ o.total_amount | rupiah }}</td>
+          <td class="px-4 py-3">{{ order_tag(o.status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="p-8 text-center text-neutral-500">Belum ada transaksi di periode ini.</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if rows %}
+      <tfoot class="border-t-[1.5px] border-[#111] bg-neutral-50">
+        <tr>
+          <td colspan="4" class="px-4 py-3 text-right font-semibold text-[#111]">Total periode ini</td>
+          <td class="px-4 py-3 text-right font-display font-extrabold text-xl text-[#111] whitespace-nowrap">{{ summary.total | rupiah }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <nav class="print:hidden mt-4 flex flex-wrap justify-center items-center gap-2" aria-label="Halaman">
+    {% set pill = "inline-flex items-center justify-center min-w-9 h-9 px-3 rounded-full border text-sm" %}
+    {% for n in range(1, pages + 1) %}
+      {% if n == page %}<span class="{{ pill }} border-[#111] bg-[#111] text-white" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{{ url_with(page=n) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100">{{ n }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
+<p class="print:hidden mt-4 text-[13px] text-neutral-500">Export CSV memakai rentang tanggal yang sama dan bisa dibuka di Excel. Hanya admin yang bisa membuka &amp; mengunduh laporan; setiap unduhan dicatat ke audit log (<span class="font-mono">report_exported</span>).</p>
+<script src="{{ url_for('static', filename='js/cetak.js') }}" defer></script>
+{% endblock %}

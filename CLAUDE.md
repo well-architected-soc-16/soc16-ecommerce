@@ -129,6 +129,17 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
   ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
 
+## Laporan transaksi (#78)
+
+- `/admin/laporan` + `/admin/laporan/export.csv` (`routes/admin_reports.py`, ikut `require_admin`). Penjualan =
+  status paid/shipped/completed, tanggal = `coalesce(paid_at, created_at)` dalam WIB. Pesanan batal hanya dihitung jumlahnya.
+- Rentang: `?rentang=hari-ini|7-hari|30-hari|bulan-ini|bulan-lalu` atau `?dari=YYYY-MM-DD&sampai=...`; input aneh ->
+  bulan ini, dari>sampai ditukar, tanggal akhir maks. hari ini, maks. 366 hari.
+- Grafik batang CSS: tinggi lewat kelas `.bar-h-0..100` di `input.css` (CSP melarang `style=` inline). Per hari bila
+  <= 62 hari, selain itu per bulan.
+- CSV: UTF-8 BOM (Excel), sel teks berawalan `= + - @ TAB CR` diberi `'` (formula injection), `no-store`,
+  audit `report_exported` (`date_from`, `date_to`, `rows`, `format`). Figma menyebut .xlsx -> sengaja CSV (tanpa library).
+
 ## Nota pesanan (#75)
 
 - `/pesanan/<n>/nota` (pemilik saja, lainnya 404) dan `/admin/pesanan/<n>/nota`; hanya status paid/shipped/completed
@@ -164,6 +175,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
   `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
   Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
   tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+  Laporan (#78): `report_exported` (`date_from`, `date_to`, `rows`, `format`).
   Profil (#74): `profile_updated` (`fields`), `password_changed` (`via`: cli dari server), `password_change_failed`.
   Ulasan (#70): `review_created`, `review_updated`, `review_deleted` (`product_id`, `review_id`, `rating`, `photos`).
 - **Akun admin lain** tidak bisa dinonaktifkan/diaktifkan/dihapus dari web (403, least privilege), hanya buka kunci;

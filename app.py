@@ -61,6 +61,7 @@ def create_app(test_config=None):
     import routes.orders  # noqa: F401  (Pesanan saya & detail di order_bp)
     import routes.admin_orders  # noqa: F401  (kelola pesanan di admin_bp)
     import routes.admin_users  # noqa: F401  (kelola user di admin_bp)
+    import routes.admin_reports  # noqa: F401  (laporan transaksi di admin_bp)
     import routes.reviews  # noqa: F401  (ulasan & foto ulasan di shop_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
