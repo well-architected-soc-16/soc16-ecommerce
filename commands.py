@@ -35,6 +35,29 @@ def create_admin(email, name, password):
     click.echo(f"Admin {email} berhasil dibuat.")
 
 
+@click.command("ganti-password-admin")
+@click.argument("email")
+@click.password_option(prompt="Password baru")
+@with_appcontext
+def change_admin_password(email, password):
+    """Ganti password admin dari server (#74). Web tidak bisa mengganti password/email admin.
+    Sesi admin itu di semua perangkat otomatis keluar (token sesi turunan hash password)."""
+    email = email.strip().lower()
+    user = db.session.execute(db.select(User).filter_by(email=email)).scalar_one_or_none()
+    if user is None or not user.is_admin:
+        raise click.ClickException("Akun admin dengan email itu tidak ditemukan.")
+    if len(password) < 12 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        raise click.ClickException("Password admin minimal 12 karakter, berisi huruf dan angka.")
+    if user.check_password(password):
+        raise click.ClickException("Password baru harus berbeda dari password lama.")
+    user.set_password(password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    db.session.commit()
+    catat("password_changed", email="cli", target_user_id=user.id, target_role="admin", via="cli")
+    click.echo(f"Password admin {email} diganti. Semua sesinya otomatis keluar.")
+
+
 def _set_admin_active(email, active):
     """Akun admin hanya bisa dinonaktifkan/diaktifkan dari server (#68), bukan dari halaman web."""
     email = email.strip().lower()

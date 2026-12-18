@@ -1,0 +1,23 @@
+{# Sidebar akun customer (Figma 3.08–3.09). Variabel: user, pending (jumlah pesanan menunggu pembayaran). #}
+<aside class="rounded-2xl border border-neutral-200 bg-white overflow-hidden self-start" aria-label="Menu akun">
+  <div class="flex items-center gap-3 border-b border-neutral-200 p-5">
+    <span class="w-12 h-12 shrink-0 rounded-full bg-ink text-white flex items-center justify-center font-display font-extrabold text-lg" aria-hidden="true">{{ user.name | inisial }}</span>
+    <div class="min-w-0">
+      <p class="font-display font-bold text-lg uppercase tracking-[0.4px] text-ink truncate">{{ user.name }}</p>
+      <p class="text-sm text-neutral-500 truncate">{{ user.email }}</p>
+    </div>
+  </div>
+  {% set row = "flex items-center justify-between gap-2 px-5 py-3.5 text-[15px] text-ink hover:bg-neutral-50" %}
+  <nav class="py-1">
+    <a href="{{ url_for('order.list_orders') }}" class="{{ row }}"><span>Pesanan saya</span><span aria-hidden="true" class="text-neutral-400">›</span></a>
+    <a href="{{ url_for('order.list_orders', status='menunggu') }}" class="{{ row }}">
+      <span>Menunggu pembayaran</span>
+      <span class="flex items-center gap-2">{% if pending %}<span class="min-w-5 h-5 px-1.5 rounded-full bg-ink text-white text-xs flex items-center justify-center">{{ pending }}</span>{% endif %}<span aria-hidden="true" class="text-neutral-400">›</span></span>
+    </a>
+    <a href="{{ url_for('auth.profile') }}" class="{{ row }} border-l-4 border-ink bg-neutral-100 font-semibold" aria-current="page"><span>Pengaturan akun</span><span aria-hidden="true">›</span></a>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="w-full text-left px-5 py-3.5 text-[15px] text-red-700 hover:bg-red-50 cursor-pointer">Keluar</button>
+    </form>
+  </nav>
+</aside>
