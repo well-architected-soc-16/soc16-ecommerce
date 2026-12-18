@@ -129,6 +129,15 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
   ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
 
+## Nota pesanan (#75)
+
+- `/pesanan/<n>/nota` (pemilik saja, lainnya 404) dan `/admin/pesanan/<n>/nota`; hanya status paid/shipped/completed
+  (lainnya 404). Satu fungsi `render_invoice()` di `routes/orders.py` untuk keduanya, header `private, no-store`.
+- `templates/shop/invoice.html` berdiri sendiri (tanpa header/footer toko), A4 lewat `@page` di `input.css`; tombol cetak
+  lewat `static/js/cetak.js` (CSP, tanpa onclick). Data dari snapshot `orders`/`order_items`.
+- Kop dari `.env`: `STORE_ADDRESS` (bawaan Jl. Ahmad Yani), `STORE_PHONE`, `STORE_SITE` (kosong = disembunyikan).
+  Email akun terhapus (`@deleted.invalid`) tidak dicetak.
+
 ## Profil & sesi (#74)
 
 - `/profil`: customer = Pengaturan (tab pribadi: nama/HP; tab akun: email baca-saja + ganti password; tab Alamat ->

@@ -22,7 +22,10 @@
     </div>
     <p class="mt-1.5 text-base text-neutral-600">Dipesan {{ (order.created_at | wib)[:16] }} WIB oleh {{ order.user.name }} ({{ order.user.email }})</p>
   </div>
-  {% if can_cancel %}{{ link_button("Batalkan", "#batalkan", kind="admin_outline") }}{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if has_invoice %}{{ link_button("Cetak nota", url_for('admin.order_invoice', order_number=order.order_number), kind="admin_outline") }}{% endif %}
+    {% if can_cancel %}{{ link_button("Batalkan", "#batalkan", kind="admin_outline") }}{% endif %}
+  </div>
 </div>
 
 <div class="mt-6 grid lg:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">

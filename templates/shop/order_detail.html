@@ -16,6 +16,9 @@
     <a href="{{ url_for('order.pay', order_number=order.order_number) }}"
        class="rounded-full bg-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda">
       {{ 'Bayar sekarang' if midtrans else 'Ke halaman bayar' }}</a>
+  {% elif order.status in ('paid', 'shipped', 'completed') %}
+    <a href="{{ url_for('order.order_invoice', order_number=order.order_number) }}"
+       class="rounded-full border border-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-ink hover:bg-neutral-100 active:bg-neutral-200">Cetak nota</a>
   {% endif %}
 </div>
 <p class="mt-1 text-sm text-neutral-500">Dipesan {{ order.created_at | wib }} WIB</p>

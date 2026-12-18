@@ -6,7 +6,7 @@ Route ditempel ke order_bp (routes/checkout.py) supaya endpoint tetap satu kelua
 """
 import os
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, flash, g, make_response, redirect, render_template, request, send_file, url_for
 from sqlalchemy.orm import selectinload
 
 from audit import catat
@@ -115,6 +115,39 @@ def order_detail(order_number):
     if order is None:
         abort(404)
     return render_template("shop/order_detail.html", order=order, steps=_timeline(order))
+
+
+# Nota hanya untuk pesanan yang pembayarannya sudah diterima (#75)
+INVOICE_STATUSES = ("paid", "shipped", "completed")
+PAYMENT_LABELS = {"bank_transfer": "Transfer bank", "ewallet": "E-wallet", "midtrans": "Midtrans Sandbox"}
+
+
+def render_invoice(order, back_url):
+    """Nota A4 (Figma 3.15), dipakai route customer & admin. Data dari snapshot orders/order_items."""
+    if order.status not in INVOICE_STATUSES:
+        abort(404)
+    config = current_app.config
+    store = {key: config.get(f"STORE_{key.upper()}", "") for key in ("address", "phone", "site")}
+    response = make_response(render_template(
+        "shop/invoice.html", order=order, payment=order.payment, back_url=back_url, store=store,
+        payment_labels=PAYMENT_LABELS,
+    ))
+    response.headers["Cache-Control"] = "private, no-store"  # berisi data pribadi penerima
+    return response
+
+
+@order_bp.route("/pesanan/<order_number>/nota")
+def order_invoice(order_number):
+    denied = _require_customer(url_for("order.order_invoice", order_number=order_number))
+    if denied:
+        return denied
+    order = db.session.execute(
+        db.select(Order).filter_by(order_number=order_number, user_id=g.user.id)
+        .options(selectinload(Order.items), selectinload(Order.payment), selectinload(Order.user))
+    ).scalar_one_or_none()
+    if order is None:
+        abort(404)
+    return render_invoice(order, url_for("order.order_detail", order_number=order.order_number))
 
 
 @order_bp.route("/pesanan/<order_number>/bukti")
