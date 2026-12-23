@@ -33,6 +33,8 @@ class Config:
     PAYMENT_UPLOAD_DIR = os.environ.get("PAYMENT_UPLOAD_DIR") or os.path.join(BASE_DIR, "instance", "bukti-bayar")
     # Foto ulasan (#70): di luar folder static & tidak ikut git
     REVIEW_UPLOAD_DIR = os.environ.get("REVIEW_UPLOAD_DIR") or os.path.join(BASE_DIR, "instance", "foto-ulasan")
+    # Foto produk: di luar folder static & tidak ikut git
+    PRODUCT_UPLOAD_DIR = os.environ.get("PRODUCT_UPLOAD_DIR") or os.path.join(BASE_DIR, "instance", "foto-produk")
     # Batas ukuran request: 1 file dibatasi 2 MB (payments.py), ulasan maks 3 foto -> 3 x 2 MB + isian form.
     # Nginx: client_max_body_size minimal 8m.
     MAX_CONTENT_LENGTH = 7 * 1024 * 1024

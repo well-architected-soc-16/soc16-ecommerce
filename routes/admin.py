@@ -10,6 +10,8 @@ from forms.admin import BrandForm, ProductForm, DeleteProductForm
 from models import (
     Brand, Product, ProductColor, ProductGroup, ProductSize, Order, OrderItem, Payment, User, AuditLog, now_utc,
 )
+from payments import ProofError
+from product_images import delete_image, save_image
 from utils import slug_unik
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -403,6 +405,18 @@ def product_list():
     return render_template("admin/product_list.html", products=products)
 
 
+def _save_product_image(form):
+    """Simpan file upload dari form bila ada. Mengembalikan (nama_file | None, ok)."""
+    storage = form.image.data
+    if not storage or not getattr(storage, "filename", ""):
+        return None, True
+    try:
+        return save_image(storage), True
+    except ProofError as e:
+        form.image.errors.append(str(e))
+        return None, False
+
+
 @admin_bp.route("/produk/baru", methods=["GET", "POST"])
 def product_create():
     form = ProductForm()
@@ -414,16 +428,21 @@ def product_create():
         if _sku_taken(form.sku.data):
             form.sku.errors.append(SKU_TAKEN)
         else:
-            # slug dibuat sebelum _fill_product supaya query cek slug tidak memicu autoflush
-            product = Product(slug=slug_unik(Product, form.name.data.strip()))
-            _fill_product(product, form)
-            db.session.add(product)
-            if _commit_product(form):
-                catat("product_created", user=g.user, product_id=product.id, name=product.name)
-                flash(f"Produk '{product.name}' ditambahkan.", "success")
-                return redirect(url_for("admin.product_list"))
+            new_image, ok = _save_product_image(form)
+            if ok:
+                # slug dibuat sebelum _fill_product supaya query cek slug tidak memicu autoflush
+                product = Product(slug=slug_unik(Product, form.name.data.strip()))
+                _fill_product(product, form)
+                product.image_filename = new_image
+                db.session.add(product)
+                if _commit_product(form):
+                    catat("product_created", user=g.user, product_id=product.id, name=product.name)
+                    flash(f"Produk '{product.name}' ditambahkan.", "success")
+                    return redirect(url_for("admin.product_list"))
+                if new_image:
+                    delete_image(new_image)
 
-    return render_template("admin/product_form.html", form=form, title="Tambah Produk")
+    return render_template("admin/product_form.html", form=form, title="Tambah Produk", product=None)
 
 
 @admin_bp.route("/produk/<int:id>/edit", methods=["GET", "POST"])
@@ -440,16 +459,30 @@ def product_edit(id):
         if _sku_taken(form.sku.data, ignore_id=product.id):
             form.sku.errors.append(SKU_TAKEN)
         else:
-            # slug dihitung sebelum _fill_product (query slug tidak memicu autoflush data form)
-            slug = slug_unik(Product, form.name.data.strip(), abaikan_id=product.id)
-            _fill_product(product, form)
-            product.slug = slug
-            if _commit_product(form):
-                catat("product_updated", user=g.user, product_id=product.id, name=product.name)
-                flash("Produk diperbarui.", "success")
-                return redirect(url_for("admin.product_list"))
+            new_image, ok = _save_product_image(form)
+            if ok:
+                old_image = product.image_filename
+                image_to_delete = None
+                # slug dihitung sebelum _fill_product (query slug tidak memicu autoflush data form)
+                slug = slug_unik(Product, form.name.data.strip(), abaikan_id=product.id)
+                _fill_product(product, form)
+                product.slug = slug
+                if new_image:
+                    product.image_filename = new_image
+                    image_to_delete = old_image
+                elif form.remove_image.data and old_image:
+                    product.image_filename = None
+                    image_to_delete = old_image
+                if _commit_product(form):
+                    if image_to_delete:
+                        delete_image(image_to_delete)
+                    catat("product_updated", user=g.user, product_id=product.id, name=product.name)
+                    flash("Produk diperbarui.", "success")
+                    return redirect(url_for("admin.product_list"))
+                if new_image:
+                    delete_image(new_image)
 
-    return render_template("admin/product_form.html", form=form, title="Edit Produk")
+    return render_template("admin/product_form.html", form=form, title="Edit Produk", product=product)
 
 
 @admin_bp.route("/produk/<int:id>/status", methods=["POST"])
@@ -487,8 +520,11 @@ def product_delete(id):
             form.confirm.errors.append("Nama produk tidak cocok.")
         else:
             name = product.name
+            image_name = product.image_filename
             db.session.delete(product)
             db.session.commit()
+            if image_name:
+                delete_image(image_name)
             catat("product_deleted", user=g.user, product_id=id, name=name)
             flash(f"Produk '{name}' dihapus permanen.", "success")
             return redirect(url_for("admin.product_list"))
