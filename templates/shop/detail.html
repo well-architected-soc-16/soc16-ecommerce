@@ -24,8 +24,12 @@
 
 {# 3. Foto + info #}
 <div class="grid md:grid-cols-2 gap-8 lg:gap-12 items-start">
-  <div class="aspect-square rounded-2xl border border-neutral-200 bg-neutral-100 flex items-center justify-center text-neutral-400">
-    Belum ada gambar
+  <div class="aspect-square rounded-2xl border border-neutral-200 bg-neutral-100 overflow-hidden flex items-center justify-center text-neutral-400">
+    {% if product.image_filename %}
+      <img src="{{ url_for('shop.product_image', filename=product.image_filename) }}" alt="{{ product.name }}" class="w-full h-full object-cover">
+    {% else %}
+      Belum ada gambar
+    {% endif %}
   </div>
 
   <div class="flex flex-col gap-5">

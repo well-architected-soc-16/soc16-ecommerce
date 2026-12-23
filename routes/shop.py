@@ -1,12 +1,13 @@
 import os
 
-from flask import Blueprint, render_template, request, redirect, url_for, current_app, g
+from flask import Blueprint, abort, render_template, request, redirect, send_file, url_for, current_app, g
 from sqlalchemy.orm import selectinload
 
 from extensions import db
 from models import (
     Brand, Product, ProductSize, Order, OrderItem, Review, COLORS,
 )
+from product_images import MIME as PRODUCT_IMAGE_MIME, image_path as product_image_path
 from routes import katalog
 
 shop_bp = Blueprint("shop", __name__)
@@ -304,6 +305,21 @@ def _reviews(product_id):
         "review_filters": {key: label for key, (label, _c) in REVIEW_FILTERS.items()},
         "review_sorts": {key: label for key, (label, _o) in REVIEW_SORTS.items()},
     }
+
+
+@shop_bp.route("/produk/foto/<filename>")
+def product_image(filename):
+    """Foto produk di luar web root; hanya file tercatat di DB & produk aktif (atau admin)."""
+    path = product_image_path(filename)
+    if path is None:
+        abort(404)
+    query = db.select(Product.id).where(Product.image_filename == filename)
+    if not (g.user and g.user.is_admin):
+        query = query.where(Product.is_active.is_(True))
+    if db.session.execute(query).first() is None or not os.path.isfile(path):
+        abort(404)
+    cache_age = 0 if (g.user and g.user.is_admin) else 3600
+    return send_file(path, mimetype=PRODUCT_IMAGE_MIME[os.path.splitext(filename)[1]], max_age=cache_age)
 
 
 @shop_bp.route("/produk/<slug>")

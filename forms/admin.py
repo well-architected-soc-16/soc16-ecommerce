@@ -2,6 +2,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField
 from wtforms import (
     StringField, SubmitField, TextAreaField, DecimalField,
     SelectField, SelectMultipleField, BooleanField,
@@ -177,6 +178,11 @@ class ProductForm(FlaskForm):
         validators=[DataRequired(message="Isi minimal satu ukuran"), Length(max=500)],
         description=f"Format ukuran:stok, pisahkan dengan koma. Ukuran EU bulat atau .5 ({SIZE_MIN}–{SIZE_MAX}). Contoh: 40:3, 40.5:2, 41:0",
     )
+    image = FileField(
+        "Foto produk (JPG/PNG, maks 2 MB)",
+        description="Opsional. Kosongkan jika belum ada foto atau tidak ingin mengganti.",
+    )
+    remove_image = BooleanField("Hapus foto produk saat ini")
     is_limited = BooleanField("Edisi terbatas")
     is_featured = BooleanField("Tampilkan di Pilihan Kami")
     is_active = BooleanField("Tampilkan di katalog", default=True)
