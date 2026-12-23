@@ -112,4 +112,4 @@ def test_tanpa_style_inline(shop):  # noqa: F811
     _paid(app, ids, size_id)
     html = _client(app, ids["admin"]).get("/admin/laporan?rentang=30-hari").get_data(as_text=True)
     assert "style=" not in html and "<script>" not in html
-    assert "Laporan Transaksi" in _client(app, ids["admin"]).get("/admin/").get_data(as_text=True)
+    assert "/admin/laporan" in _client(app, ids["admin"]).get("/admin/").get_data(as_text=True)

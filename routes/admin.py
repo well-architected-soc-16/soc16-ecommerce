@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from flask import Blueprint, render_template, redirect, url_for, flash, g, abort, request
 from sqlalchemy.exc import IntegrityError
@@ -28,40 +28,189 @@ def require_admin():
 
 @admin_bp.route("/")
 def dashboard():
+    now = now_utc()
+    today_wib = now.astimezone(WIB).date()
+    days_id = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+    months_id = (
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    )
+    today_label = f"{days_id[today_wib.weekday()]}, {today_wib.day} {months_id[today_wib.month - 1]} {today_wib.year}"
+    month_label = months_id[today_wib.month - 1].upper()
+
+    today_start = datetime.combine(today_wib, time.min, WIB).astimezone(timezone.utc)
+    month_start = datetime.combine(today_wib.replace(day=1), time.min, WIB).astimezone(timezone.utc)
+    tomorrow_start = today_start + timedelta(days=1)
+
     def count(query):
         return db.session.scalar(query) or 0
 
+    def as_utc(dt):
+        if dt is None:
+            return None
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+    def wait_label(dt):
+        dt = as_utc(dt)
+        if dt is None:
+            return "-"
+        minutes = max(int((now - dt).total_seconds() // 60), 0)
+        if minutes < 60:
+            return f"{max(minutes, 1)} menit"
+        hours = minutes // 60
+        if hours < 24:
+            return f"{hours} jam"
+        return f"{hours // 24} hari"
+
+    low_stock_limit = 5
     stock_per_product = (
-        db.select(ProductSize.product_id, db.func.sum(ProductSize.stock).label("total"))
+        db.select(
+            ProductSize.product_id,
+            db.func.coalesce(db.func.sum(ProductSize.stock), 0).label("total"),
+        )
         .group_by(ProductSize.product_id)
         .subquery()
     )
+    total_stock = db.func.coalesce(stock_per_product.c.total, 0)
+
+    sold_statuses = ("paid", "shipped", "completed")
+    sale_at = db.func.coalesce(Order.paid_at, Order.created_at)
+    month_orders = db.session.execute(
+        db.select(Order)
+        .where(Order.status.in_(sold_statuses), sale_at >= month_start, sale_at < tomorrow_start)
+        .options(selectinload(Order.items))
+    ).scalars().all()
+    report_summary = {
+        "month_label": month_label,
+        "revenue": sum((o.total_amount for o in month_orders), 0),
+        "orders": len(month_orders),
+        "pairs": sum(item.quantity for o in month_orders for item in o.items),
+    }
+
+    low_stock_rows = db.session.execute(
+        db.select(Product, total_stock.label("stock"))
+        .outerjoin(stock_per_product, stock_per_product.c.product_id == Product.id)
+        .where(Product.is_active.is_(True), total_stock <= low_stock_limit)
+        .order_by(total_stock.asc(), Product.name.asc())
+        .limit(5)
+    ).all()
+
+    danger_events = {
+        "login_failed", "account_locked", "access_denied", "server_error",
+        "order_status_rejected", "user_action_rejected", "password_change_failed",
+        "payment_rejected", "register_failed",
+    }
+    recent_logs = db.session.execute(
+        db.select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(10)
+    ).scalars().all()
+
+    brand_product_count = (
+        db.select(Brand.id, db.func.count(Product.id).label("product_count"))
+        .outerjoin(Product, Product.brand_id == Brand.id)
+        .group_by(Brand.id)
+        .subquery()
+    )
+    empty_brands_total = count(
+        db.select(db.func.count(brand_product_count.c.id)).where(brand_product_count.c.product_count == 0)
+    )
+    empty_brands = db.session.execute(
+        db.select(Brand)
+        .join(brand_product_count, brand_product_count.c.id == Brand.id)
+        .where(brand_product_count.c.product_count == 0)
+        .order_by(Brand.name.asc())
+        .limit(5)
+    ).scalars().all()
+
+    locked_users = db.session.execute(
+        db.select(User)
+        .where(User.locked_until.isnot(None), User.locked_until > now)
+        .order_by(User.locked_until.desc())
+        .limit(5)
+    ).scalars().all()
+
+    recent_orders = db.session.execute(
+        db.select(Order).order_by(Order.created_at.desc(), Order.id.desc()).limit(4)
+    ).scalars().all()
+
+    pending_payments = db.session.execute(
+        db.select(Payment)
+        .where(Payment.status == "pending", Payment.method != "midtrans")
+        .options(selectinload(Payment.order))
+        .order_by(Payment.uploaded_at.asc(), Payment.id.asc())
+        .limit(3)
+    ).scalars().all()
+    oldest_payment_at = pending_payments[0].uploaded_at if pending_payments else None
+    payment_wait_items = []
+    for p in pending_payments:
+        uploaded = as_utc(p.uploaded_at)
+        age_hours = (now - uploaded).total_seconds() / 3600 if uploaded else 0
+        payment_wait_items.append({
+            "payment": p,
+            "wait": wait_label(p.uploaded_at),
+            "urgent": age_hours >= 6,
+        })
+
+    orders_today = count(
+        db.select(db.func.count(Order.id)).where(Order.created_at >= today_start, Order.created_at < tomorrow_start)
+    )
+
     stat = {
         "customers": count(db.select(db.func.count(User.id)).where(User.role == "customer")),
         "brands": count(db.select(db.func.count(Brand.id))),
         "active_products": count(
             db.select(db.func.count(Product.id)).where(Product.is_active.is_(True))
         ),
+        "hidden_products": count(
+            db.select(db.func.count(Product.id)).where(Product.is_active.is_(False))
+        ),
+        "low_stock_products": count(
+            db.select(db.func.count(Product.id))
+            .outerjoin(stock_per_product, stock_per_product.c.product_id == Product.id)
+            .where(Product.is_active.is_(True), total_stock <= low_stock_limit)
+        ),
         "out_of_stock": count(
             db.select(db.func.count(Product.id))
-            .join(stock_per_product, stock_per_product.c.product_id == Product.id)
-            .where(Product.is_active.is_(True), stock_per_product.c.total == 0)
+            .outerjoin(stock_per_product, stock_per_product.c.product_id == Product.id)
+            .where(Product.is_active.is_(True), total_stock == 0)
         ),
         "payments_pending": count(
             db.select(db.func.count(Payment.id)).where(Payment.status == "pending", Payment.method != "midtrans")
         ),
-        "users_locked": count(
-            db.select(db.func.count(User.id)).where(User.locked_until.isnot(None), User.locked_until > now_utc())
+        "users_new_7d": count(
+            db.select(db.func.count(User.id)).where(
+                User.role == "customer",
+                User.created_at >= now - timedelta(days=7),
+            )
         ),
+        "users_locked": count(
+            db.select(db.func.count(User.id)).where(User.locked_until.isnot(None), User.locked_until > now)
+        ),
+        "orders_today": orders_today,
         "orders_to_ship": count(db.select(db.func.count(Order.id)).where(Order.status == "paid")),
+        "empty_brands": empty_brands_total,
         "failed_logins_24h": count(
             db.select(db.func.count(AuditLog.id)).where(
                 AuditLog.event == "login_failed",
-                AuditLog.created_at >= now_utc() - timedelta(hours=24),
+                AuditLog.created_at >= now - timedelta(hours=24),
             )
         ),
     }
-    return render_template("admin/dashboard.html", stat=stat)
+
+    return render_template(
+        "admin/dashboard.html",
+        stat=stat,
+        today_label=today_label,
+        report_summary=report_summary,
+        low_stock_rows=low_stock_rows,
+        low_stock_limit=low_stock_limit,
+        recent_logs=recent_logs,
+        danger_events=danger_events,
+        empty_brands=empty_brands,
+        locked_users=locked_users,
+        recent_orders=recent_orders,
+        payment_wait_items=payment_wait_items,
+        oldest_wait=wait_label(oldest_payment_at) if oldest_payment_at else "-",
+    )
 
 
 # ---------- Brand ----------
