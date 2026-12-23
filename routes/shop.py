@@ -212,6 +212,22 @@ def inject_brand_menu():
     return {"brand_menu": brand_menu}
 
 
+# Halaman kebijakan (#80, Figma 3.10). Isi harus sesuai yang benar-benar dilakukan aplikasi;
+# ubah tanggal ini setiap isi kebijakan berubah.
+POLICY_UPDATED = "18 Desember 2026"
+
+
+@shop_bp.route("/kebijakan")
+def policy():
+    from commands import LOG_RETENTION_DAYS
+    from routes.auth import LOCK_DURATION, MAX_FAILED
+    return render_template(
+        "shop/policy.html", updated=POLICY_UPDATED, retention_days=LOG_RETENTION_DAYS,
+        max_failed=MAX_FAILED, lock_minutes=int(LOCK_DURATION.total_seconds() // 60),
+        idle_minutes=int(current_app.config["PERMANENT_SESSION_LIFETIME"].total_seconds() // 60),
+    )
+
+
 @shop_bp.route("/")
 def index():
     # Tautan lama (sebelum katalog pindah ke /produk) tetap jalan
