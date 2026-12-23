@@ -15,7 +15,7 @@ Berjalan di **srv-web (DMZ)**, database di **srv-db** (PostgreSQL). Tim lain mem
 ## Stack
 
 Flask 3 (app factory + blueprint), Flask-SQLAlchemy 3 / SQLAlchemy 2 (gaya `db.select`), Flask-Migrate (Alembic),
-Flask-WTF (CSRF), Jinja2, PostgreSQL 16 (driver `psycopg` 3), Gunicorn di belakang Nginx (produksi).
+Flask-WTF (CSRF), Jinja2, PostgreSQL 18.7 (driver `psycopg` 3), Gunicorn di belakang Nginx (produksi).
 Dev: WSL Ubuntu, database `ecommerce`, user `ecom` (bukan superuser).
 
 ## Struktur
@@ -198,12 +198,12 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 
 ## Keputusan yang sudah diambil
 
-- Filter & urutan katalog (brand, harga, ukuran, warna, untuk, jenis) **ditunda**; dikerjakan bersama tampilan katalog dari Figma.
+- Filter & urutan katalog (brand, harga, ukuran, warna, untuk, jenis) sudah selesai (`routes/katalog.py`, #36).
 - `product_groups` dibatasi per brand (`brand_id`); varian warna = produk dengan `group_id` sama.
 - Ukuran memakai EU bulat atau .5 (16–50 sejak #32); diurutkan sebagai angka.
 - Warna produk multi (1–3) di `product_colors` (#32); pembatalan pesanan menyimpan `cancelled_at` + `cancel_reason`;
   login berhasil mengisi `users.last_login_at`.
-- Retensi audit log 90 hari (perintah `flask hapus-log-lama`) **belum dibuat**.
+- Retensi audit log 90 hari (`flask hapus-log-lama`) sudah dibuat (#80).
 - Lupa password customer butuh SMTP → **belum dibuat**.
 - Nama penulis ulasan tampil "Nama depan + inisial belakang" (`|nama_singkat`), akun terhapus → "Akun dihapus".
 
@@ -211,8 +211,7 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 
 - **Teks "Garansi tukar ukuran 3 hari"** (akordeon detail produk, kotak "Belanja aman" beranda) **belum disepakati tim**.
   Tampil sesuai Figma; ubah/hapus kalau kebijakan berbeda.
-- Tombol "Lanjut ke checkout" di keranjang masih nonaktif "(segera hadir)" sampai checkout dibuat.
-- Tautan "Panduan ukuran" dan halaman kebijakan masih `#`.
+- Tautan "Panduan ukuran" dan media sosial di footer masih `#`. Halaman kebijakan (`/kebijakan`) sudah aktif (#80).
 - Foto produk belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu. Foto ulasan sudah (#70).
 
 ## Perintah
