@@ -313,13 +313,16 @@ def product_image(filename):
     path = product_image_path(filename)
     if path is None:
         abort(404)
+    is_admin = bool(g.user and g.user.is_admin)
     query = db.select(Product.id).where(Product.image_filename == filename)
-    if not (g.user and g.user.is_admin):
+    if not is_admin:
         query = query.where(Product.is_active.is_(True))
     if db.session.execute(query).first() is None or not os.path.isfile(path):
         abort(404)
-    cache_age = 0 if (g.user and g.user.is_admin) else 3600
-    return send_file(path, mimetype=PRODUCT_IMAGE_MIME[os.path.splitext(filename)[1]], max_age=cache_age)
+    response = send_file(path, mimetype=PRODUCT_IMAGE_MIME[os.path.splitext(filename)[1]], max_age=0 if is_admin else 3600)
+    if is_admin:
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @shop_bp.route("/produk/<slug>")
