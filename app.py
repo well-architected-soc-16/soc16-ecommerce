@@ -83,6 +83,9 @@ def create_app(test_config=None):
         if request.endpoint == "order.pay":
             flash("Ukuran file maksimal 2 MB.", "error")
             return redirect(request.path)
+        if request.endpoint in ("admin.product_create", "admin.product_edit"):
+            flash("Ukuran foto produk terlalu besar. Maksimal 2 MB.", "error")
+            return redirect(request.path)
         if request.endpoint in ("shop.review_create", "shop.review_edit"):
             flash("Total ukuran foto terlalu besar. Maksimal 3 foto, masing-masing 2 MB.", "error")
             from flask import url_for
