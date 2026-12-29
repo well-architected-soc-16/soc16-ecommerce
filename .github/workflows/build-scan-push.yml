@@ -14,10 +14,8 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}   # -> ghcr.io/well-architected-soc-16/<nama-repo>
-  # Sementara pakai Dockerfile contoh di folder docker/contoh/ (dipisah dari kode Flask).
-  # Kalau Dockerfile asli dari Kafka udah masuk: BUILD_CONTEXT: .  dan  DOCKERFILE: Dockerfile
-  BUILD_CONTEXT: docker/contoh
-  DOCKERFILE: docker/contoh/Dockerfile
+  BUILD_CONTEXT: .
+  DOCKERFILE: Dockerfile
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -57,7 +55,10 @@ jobs:
           file: ${{ env.DOCKERFILE }}
           load: true
           push: false
-          tags: local/scan-target:${{ github.sha }}
+          tags: |
+            local/scan-target:${{ github.sha }}
+            ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -81,13 +82,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Push image yang SAMA dengan yang lolos scan (gak build ulang)
       - name: Push image ke GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc   # v7.4.0
-        with:
-          context: ${{ env.BUILD_CONTEXT }}
-          file: ${{ env.DOCKERFILE }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          echo "$TAGS" | xargs -n1 docker push
