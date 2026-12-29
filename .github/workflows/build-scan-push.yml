@@ -14,10 +14,8 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}   # -> ghcr.io/well-architected-soc-16/<nama-repo>
-  # Sementara pakai Dockerfile contoh di folder docker/contoh/ (dipisah dari kode Flask).
-  # Kalau Dockerfile asli dari Kafka udah masuk: BUILD_CONTEXT: .  dan  DOCKERFILE: Dockerfile
-  BUILD_CONTEXT: docker/contoh
-  DOCKERFILE: docker/contoh/Dockerfile
+  BUILD_CONTEXT: .
+  DOCKERFILE: Dockerfile
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
