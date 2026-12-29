@@ -18,6 +18,7 @@
       {{ auth_field(form.password, "password", "new-password", "Minimal 8 karakter, huruf & angka", toggle=true) }}
       {{ auth_field(form.confirm, "password", "new-password", "Ulangi password", toggle=true) }}
       {{ submit(form.submit, "primary") }}
+      <p class="text-center text-xs text-neutral-500">Dengan mendaftar, kamu menyetujui <a href="{{ url_for('shop.policy') }}" class="underline underline-offset-2 hover:text-ink">kebijakan privasi &amp; keamanan</a> Pururuna.</p>
     </form>
 
     <p class="mt-8 text-center text-neutral-600">

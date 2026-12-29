@@ -14,8 +14,11 @@
 
     {# Kolom cari — di HP turun ke baris kedua #}
     <form method="get" action="{{ url_for('shop.catalog') }}" role="search" class="order-3 w-full md:order-2 md:w-auto md:flex-1">
-      {% if request.endpoint == 'shop.catalog' and request.args.get('brand') %}
-        <input type="hidden" name="brand" value="{{ request.args.get('brand') }}">
+      {# Cari ulang di katalog: brand yang dipilih tetap terbawa (filter lain dibuang) #}
+      {% if request.endpoint == 'shop.catalog' %}
+        {% for slug in request.args.getlist('brand')[:20] %}
+          <input type="hidden" name="brand" value="{{ slug }}">
+        {% endfor %}
       {% endif %}
       <label for="cari" class="sr-only">Cari produk</label>
       <div class="flex items-center rounded-full bg-neutral-100 border border-transparent focus-within:border-ink">

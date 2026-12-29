@@ -1,0 +1,70 @@
+{% extends "admin/_layout.html" %}
+{# Profil admin — Figma 4.09, hanya baca. Ganti password/email admin hanya lewat CLI server (#74). #}
+{% from "components/misc.html" import order_tag %}
+{% block title %}Profil saya{% endblock %}
+{% set panel = "rounded-2xl border-[1.5px] border-[#111] bg-white" %}
+{% set head = "border-b border-neutral-200 px-5 py-4 font-display font-bold text-[22px] leading-[26px] uppercase tracking-[0.6px] text-[#111]" %}
+{% set row = "flex justify-between gap-4 py-2.5 text-[15px]" %}
+{% block content %}
+<nav class="text-sm text-neutral-500" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}" class="underline underline-offset-2 hover:text-[#111]">Dashboard</a>
+  <span class="mx-1.5 text-neutral-400" aria-hidden="true">/</span>
+  <span class="font-medium text-[#111]" aria-current="page">Profil saya</span>
+</nav>
+
+<div class="mt-4 flex items-center gap-4">
+  <span class="w-16 h-16 shrink-0 rounded-full bg-[#111] text-white flex items-center justify-center font-display font-extrabold text-2xl" aria-hidden="true">{{ user.name | inisial }}</span>
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="font-display font-extrabold text-4xl leading-none uppercase tracking-[0.5px] text-[#111] break-words">{{ user.name }}</h1>
+      {{ order_tag("admin") }}
+    </div>
+    <p class="mt-1 text-neutral-600 break-all">{{ user.email }} · terdaftar {{ (user.created_at | wib)[:10] }}</p>
+  </div>
+</div>
+
+<div class="mt-6 grid lg:grid-cols-2 gap-6 items-start">
+  <section class="{{ panel }}" aria-labelledby="judul-info">
+    <h2 id="judul-info" class="{{ head }}">Info akun</h2>
+    <dl class="px-5 py-3 divide-y divide-neutral-100">
+      <div class="{{ row }}"><dt class="text-neutral-600">Nama</dt><dd class="text-[#111] text-right break-words">{{ user.name }}</dd></div>
+      <div class="{{ row }}"><dt class="text-neutral-600">Email</dt><dd class="text-[#111] text-right break-all">{{ user.email }}</dd></div>
+      <div class="{{ row }} items-center"><dt class="text-neutral-600">Peran</dt><dd>{{ order_tag("admin") }}</dd></div>
+      <div class="{{ row }} items-center"><dt class="text-neutral-600">Status</dt><dd>{{ order_tag("active" if user.is_active else "inactive") }}</dd></div>
+      <div class="{{ row }}"><dt class="text-neutral-600">Dibuat lewat</dt><dd class="text-[#111]">CLI server</dd></div>
+    </dl>
+  </section>
+
+  <section class="{{ panel }}" aria-labelledby="judul-aman">
+    <h2 id="judul-aman" class="{{ head }}">Keamanan</h2>
+    <dl class="px-5 py-3 divide-y divide-neutral-100">
+      <div class="{{ row }}"><dt class="text-neutral-600">Login terakhir</dt><dd class="text-[#111]">{{ (user.last_login_at | wib)[:16] if user.last_login_at else '—' }}</dd></div>
+      <div class="{{ row }}"><dt class="text-neutral-600">Dari IP</dt><dd class="font-mono text-[#111]">{{ last_login.src_ip if last_login and last_login.src_ip else '—' }}</dd></div>
+      <div class="{{ row }}"><dt class="text-neutral-600">Gagal login (24 jam)</dt><dd class="{{ 'text-red-700 font-semibold' if failed_24h else 'text-[#111]' }}">{{ failed_24h }}</dd></div>
+      <div class="{{ row }}"><dt class="text-neutral-600">Sesi habis setelah</dt><dd class="text-[#111]">{{ idle_minutes }} menit diam</dd></div>
+    </dl>
+    <p class="mx-5 mb-5 rounded-xl bg-neutral-100 p-4 text-sm leading-6 text-neutral-700">
+      Ganti password admin hanya lewat server (<span class="font-mono">flask --app app ganti-password-admin &lt;email&gt;</span>), tidak dari halaman web.
+      Mengurangi risiko akun admin dibajak lewat sesi yang dicuri.
+    </p>
+  </section>
+</div>
+
+<section class="mt-6 {{ panel }}" aria-labelledby="judul-aktivitas">
+  <div class="flex items-center justify-between {{ head }}">
+    <h2 id="judul-aktivitas">Aktivitas saya</h2>
+    <a href="{{ url_for('admin.audit_log') }}" class="font-sans normal-case tracking-normal text-sm font-medium underline underline-offset-2">Lihat semua →</a>
+  </div>
+  <ul class="divide-y divide-neutral-100">
+    {% for log in activity %}
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+        <span class="w-[110px] shrink-0 font-mono text-[13px] text-neutral-500">{{ (log.created_at | wib)[:5] }} {{ (log.created_at | wib)[11:16] }}</span>
+        <span class="rounded-full border border-neutral-300 px-2.5 py-0.5 font-mono text-[12px] text-[#111]">{{ log.event }}</span>
+        <span class="min-w-0 flex-1 text-sm text-neutral-600 break-words">{{ log.detail.get('order_number') or log.detail.get('path') or '—' }}</span>
+      </li>
+    {% else %}
+      <li class="px-5 py-6 text-sm text-neutral-500">Belum ada aktivitas.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

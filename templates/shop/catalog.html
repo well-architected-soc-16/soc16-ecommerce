@@ -1,49 +1,261 @@
 {% extends "base.html" %}
 {% from "components/misc.html" import product_card, brand_chip %}
-{% from "components/buttons.html" import link_button %}
-{% block title %}{{ 'Cari: ' ~ q if q else (active_brand.name if active_brand else 'Semua produk') }}{% endblock %}
+{% from "components/sort_dropdown.html" import sort_dropdown %}
 
-{# Katalog sementara: grid + pencarian + chip brand + pagination (dipindah dari beranda lama).
-   Desain katalog lengkap (filter, urutan) menyusul di issue Katalog 1.04. #}
-{% block content %}
-<section id="produk" class="scroll-mt-28">
-  <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
-    <h1 class="font-display font-extrabold text-3xl uppercase tracking-[0.75px] text-ink">
-      {% if q %}Hasil: "{{ q }}"
-      {% elif active_brand %}{{ active_brand.name }}
-      {% else %}Semua produk{% endif %}
-    </h1>
-    <p class="text-sm text-neutral-600">
-      {{ pagination.total }} produk
-      {% if q or active_brand %}· <a href="{{ url_for('shop.catalog') }}" class="underline">reset</a>{% endif %}
-    </p>
-  </div>
+{# Katalog /produk — Figma 1.04 (desktop), 3.14 (hasil kosong), 6.02 + 6.03 (HP: filter jadi lembar bawah).
+   Filter = satu form GET (jalan tanpa JS di desktop). Di HP form yang sama tampil sebagai lembar bawah,
+   dibuka/ditutup static/js/katalog.js. Semua nilai divalidasi whitelist di routes/katalog.py. #}
 
-  <div class="flex gap-2 mb-8 overflow-x-auto pb-1" aria-label="Filter brand">
-    {{ brand_chip("Semua", url_for('shop.catalog', q=q or None), active=not active_brand) }}
-    {% for b in brands %}
-      {{ brand_chip(b.name, url_for('shop.catalog', brand=b.slug, q=q or None), active=active_brand and active_brand.id == b.id) }}
-    {% endfor %}
-  </div>
+{% set q = f.q %}
+{% set single_brand = f.brands[0].name if f.brands | length == 1 and chips | length == 1 else none %}
+{% set heading = ('Hasil: “' ~ q ~ '”') if q else (single_brand or 'Semua produk') %}
+{% set empty = pagination.total == 0 %}
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
-    {% for p in pagination.items %}
-      {{ product_card(p) }}
-    {% else %}
-      <p class="col-span-full text-neutral-500 py-10 text-center">Produk tidak ditemukan.</p>
-    {% endfor %}
-  </div>
+{% block title %}{{ ('Cari: ' ~ q) if q else (single_brand or 'Semua produk') }}{% endblock %}
 
-  {% if pagination.pages > 1 %}
-  <nav class="flex justify-center items-center gap-2 mt-10" aria-label="Halaman">
-    {% if pagination.has_prev %}
-      {{ link_button("← Sebelumnya", url_for('shop.catalog', page=pagination.prev_num, q=q or None, brand=active_brand.slug if active_brand else None), "pill_outline") }}
-    {% endif %}
-    <span class="px-3 py-2 text-neutral-600">{{ pagination.page }} / {{ pagination.pages }}</span>
-    {% if pagination.has_next %}
-      {{ link_button("Berikutnya", url_for('shop.catalog', page=pagination.next_num, q=q or None, brand=active_brand.slug if active_brand else None), "pill_outline", arrow=true) }}
-    {% endif %}
-  </nav>
+{# ---------- potongan ---------- #}
+
+{% macro group(title, open=true) -%}
+<details class="group border-t border-neutral-200 py-4" {{ 'open' if open }}>
+  <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center justify-between
+                  font-display font-bold text-sm uppercase tracking-[0.7px] text-ink">
+    {{ title }}
+    <img src="{{ url_for('static', filename='icons/chevron.svg') }}" alt="" width="16" height="16"
+         class="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true">
+  </summary>
+  <div class="pt-3">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{% macro check_row(name, value, label, checked, count=none) -%}
+<label class="flex items-center gap-3 py-1 text-sm text-ink cursor-pointer hover:text-neutral-500">
+  <input type="checkbox" name="{{ name }}" value="{{ value }}" {{ 'checked' if checked }}
+         class="w-4 h-4 rounded border-neutral-400 accent-ink cursor-pointer">
+  <span class="flex-1">{{ label }}</span>
+  {% if count is not none %}<span class="text-xs text-neutral-400">{{ count }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro empty_box(title, text, show_clear=false) -%}
+<div class="rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center">
+  <img src="{{ url_for('static', filename='icons/search-empty.svg') }}" alt="" width="40" height="40" class="w-10 h-10 mx-auto" aria-hidden="true">
+  <h2 class="mt-4 font-display font-extrabold text-xl uppercase tracking-[0.75px] text-ink">{{ title }}</h2>
+  <p class="mt-2 text-sm text-neutral-600">{{ text }}</p>
+  {% if show_clear %}
+    <a href="{{ clear_url }}" class="inline-flex mt-5 rounded-full bg-ink px-5 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700">Hapus semua filter</a>
   {% endif %}
-</section>
+  {% if suggest_brands %}
+    <div class="mt-5 flex flex-wrap justify-center gap-2" aria-label="Saran brand">
+      {% for b in suggest_brands %}{{ brand_chip(b.name, url_for('shop.catalog', brand=b.slug)) }}{% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% if suggest_products %}
+  <section class="mt-12" aria-labelledby="saran-produk">
+    <h2 id="saran-produk" class="font-display font-extrabold text-2xl uppercase tracking-[0.75px] text-ink mb-4">Mungkin kamu suka</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
+      {% for p in suggest_products %}{{ product_card(p) }}{% endfor %}
+    </div>
+  </section>
+{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<nav class="mb-4 text-sm text-neutral-500" aria-label="Breadcrumb">
+  <a href="{{ url_for('shop.index') }}" class="hover:text-ink">Beranda</a>
+  <span class="mx-1.5" aria-hidden="true">/</span>
+  <span class="text-ink" aria-current="page">Produk</span>
+</nav>
+
+{% if empty and not chips %}
+  {# ---------- 3.14 Hasil cari kosong (tanpa filter aktif) ---------- #}
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-6">
+    <h1 class="font-display font-extrabold text-3xl uppercase tracking-[0.75px] text-ink break-all">{{ heading }}</h1>
+    <p class="text-sm text-neutral-500">0 produk</p>
+  </div>
+  {{ empty_box("Produk tidak ditemukan",
+               "Coba kata lain, periksa ejaan, atau pilih salah satu brand di bawah." if q else "Belum ada produk yang tersedia.") }}
+{% else %}
+
+<div class="md:grid md:grid-cols-[240px_minmax(0,1fr)] md:gap-8 md:items-start">
+
+  {# ---------- Filter: sidebar (desktop) / lembar bawah (HP) ---------- #}
+  <div data-filter-backdrop class="hidden fixed inset-0 z-40 bg-black/40 md:hidden" aria-hidden="true"></div>
+  <form id="filter" method="get" action="{{ url_for('shop.catalog') }}" data-filter-panel
+        role="dialog" aria-modal="false" aria-labelledby="filter-judul"
+        class="hidden md:block fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white px-4 pt-3
+               shadow-[0_-8px_24px_rgba(0,0,0,0.15)]
+               md:static md:inset-auto md:z-auto md:max-h-none md:overflow-visible md:rounded-none md:p-0 md:shadow-none">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    {% if f.sort != 'terbaru' %}<input type="hidden" name="urut" value="{{ f.sort }}">{% endif %}
+    {% for t in f.types %}<input type="hidden" name="jenis" value="{{ t }}">{% endfor %}
+
+    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300 md:hidden" aria-hidden="true"></div>
+    <div class="flex items-center justify-between pb-3">
+      <h2 id="filter-judul" class="flex items-center gap-2 font-display font-extrabold text-2xl uppercase tracking-[0.75px] text-ink">
+        <img src="{{ url_for('static', filename='icons/filter.svg') }}" alt="" width="20" height="20" class="hidden md:block w-5 h-5" aria-hidden="true">
+        Filter
+      </h2>
+      <a href="{{ clear_url }}" class="hidden md:inline text-sm text-neutral-500 underline underline-offset-2 hover:text-ink">Reset</a>
+      <button type="button" data-filter-close class="md:hidden p-2 -mr-2 rounded-full hover:bg-neutral-100" aria-label="Tutup filter">
+        <img src="{{ url_for('static', filename='icons/close.svg') }}" alt="" width="24" height="24" class="w-6 h-6" aria-hidden="true">
+      </button>
+    </div>
+
+    {% call group("Brand") %}
+      {% set selected = f.brands | map(attribute='id') | list %}
+      {% for b, n in brand_rows[:brands_visible] %}
+        {{ check_row("brand", b.slug, b.name, b.id in selected, n) }}
+      {% endfor %}
+      {% if brand_rows | length > brands_visible %}
+        <details class="group/more" {{ 'open' if brands_more_open }}>
+          <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer mt-1 text-sm text-neutral-500 underline underline-offset-2 hover:text-ink group-open/more:hidden">
+            + {{ brand_rows | length - brands_visible }} brand lainnya
+          </summary>
+          {% for b, n in brand_rows[brands_visible:] %}
+            {{ check_row("brand", b.slug, b.name, b.id in selected, n) }}
+          {% endfor %}
+        </details>
+      {% endif %}
+    {% endcall %}
+
+    {% call group("Warna") %}
+      <div class="flex flex-wrap gap-2">
+        {% for key, (label, _hex) in colors.items() %}
+          <label class="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-xs text-ink cursor-pointer
+                        hover:bg-neutral-100 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white
+                        has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
+            <input type="checkbox" name="warna" value="{{ key }}" class="sr-only" {{ 'checked' if key in f.colors }}>
+            <span class="w-3.5 h-3.5 rounded-full border border-neutral-300 swatch-{{ key }}" aria-hidden="true"></span>
+            {{ label }}
+          </label>
+        {% endfor %}
+      </div>
+    {% endcall %}
+
+    {% if size_rows %}
+    {% call group("Ukuran") %}
+      <div class="inline-flex rounded-full bg-neutral-100 p-0.5 mb-3" role="group" aria-label="Satuan ukuran (hanya tampilan)">
+        {% for unit in ("eu", "us", "uk") %}
+          <button type="button" data-size-unit="{{ unit }}" aria-pressed="{{ 'true' if unit == 'eu' else 'false' }}"
+                  class="rounded-full px-3 py-1 text-xs font-semibold uppercase text-neutral-500 aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-sm">{{ unit }}</button>
+        {% endfor %}
+      </div>
+      <div class="grid grid-cols-4 gap-2">
+        {% for s in size_rows %}
+          <label class="flex items-center justify-center rounded-lg border border-neutral-300 bg-white py-2 text-sm text-ink cursor-pointer
+                        hover:bg-neutral-100 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white
+                        has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
+            <input type="checkbox" name="ukuran" value="{{ s.eu }}" class="sr-only" {{ 'checked' if s.eu in f.sizes }}>
+            <span data-size-label data-eu="{{ s.eu }}" data-us="{{ s.us }}" data-uk="{{ s.uk }}">{{ s.eu }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="mt-2 text-xs text-neutral-400">Nilai disimpan dalam EU; US/UK perkiraan.</p>
+    {% endcall %}
+    {% endif %}
+
+    {% call group("Harga") %}
+      <div class="flex items-center gap-2">
+        <label class="sr-only" for="harga-min">Harga minimum</label>
+        <input id="harga-min" type="number" name="harga_min" min="0" step="1000" inputmode="numeric" placeholder="Rp min"
+               value="{{ f.price_min if f.price_min is not none }}"
+               class="w-full min-w-0 rounded-full border border-neutral-300 px-3 py-1.5 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-ink">
+        <span class="text-neutral-400" aria-hidden="true">–</span>
+        <label class="sr-only" for="harga-maks">Harga maksimum</label>
+        <input id="harga-maks" type="number" name="harga_maks" min="0" step="1000" inputmode="numeric" placeholder="Rp maks"
+               value="{{ f.price_max if f.price_max is not none }}"
+               class="w-full min-w-0 rounded-full border border-neutral-300 px-3 py-1.5 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-ink">
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {% for label, lo, hi in price_presets %}
+          {% set on = (lo, hi) == (f.price_min, f.price_max) %}
+          <a href="{{ url_with(harga_min=lo, harga_maks=hi, page=none) if not on else url_with(harga_min=none, harga_maks=none, page=none) }}"
+             {{ 'aria-current="true"' | safe if on }}
+             class="rounded-full border px-3 py-1 text-xs transition-colors
+                    {{ 'border-ink bg-ink text-white' if on else 'border-neutral-300 bg-white text-ink hover:bg-neutral-100' }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    {% endcall %}
+
+    {% call group("Ketersediaan") %}
+      {% for key, label in stocks.items() %}{{ check_row("stok", key, label, key in f.stocks) }}{% endfor %}
+    {% endcall %}
+
+    {% call group("Koleksi") %}
+      {% for key, label in collections.items() %}{{ check_row("koleksi", key, label, key in f.collections) }}{% endfor %}
+    {% endcall %}
+
+    <div class="sticky bottom-0 -mx-4 flex gap-3 border-t border-neutral-200 bg-white px-4 py-3 md:static md:mx-0 md:border-0 md:px-0 md:pt-4">
+      <a href="{{ clear_url }}" class="md:hidden flex-1 inline-flex items-center justify-center rounded-full border border-ink py-3 font-display font-bold text-sm uppercase tracking-[0.7px] text-ink hover:bg-neutral-100">Reset</a>
+      <button class="flex-1 rounded-full bg-ink py-3 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700">
+        <span class="md:hidden">Lihat produk</span><span class="hidden md:inline">Terapkan filter</span>
+      </button>
+    </div>
+  </form>
+
+  {# ---------- Hasil ---------- #}
+  <section aria-labelledby="judul-katalog" class="min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+        <h1 id="judul-katalog" class="font-display font-extrabold text-3xl uppercase tracking-[0.75px] text-ink break-all">{{ heading }}</h1>
+        <p class="text-sm text-neutral-500">{{ pagination.total }} produk · {{ per_page }} per halaman</p>
+      </div>
+      <div class="flex items-center gap-2 w-full md:w-auto">
+        <button type="button" data-filter-open aria-controls="filter" aria-expanded="false"
+                class="md:hidden flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2 font-display font-bold text-sm uppercase tracking-[0.7px] text-white">
+          <img src="{{ url_for('static', filename='icons/filter-white.svg') }}" alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true">
+          Filter{% if chips %} ({{ chips | length }}){% endif %}
+        </button>
+        <span class="hidden md:inline text-sm text-neutral-500">Urutkan:</span>
+        {{ sort_dropdown("Urutkan", sorts, f.sort, "urut", reset=["page"]) }}
+      </div>
+    </div>
+
+    {% if chips %}
+      <div class="flex flex-wrap items-center gap-2 mb-6" aria-label="Filter aktif">
+        <span class="hidden md:inline text-sm text-neutral-500">Filter aktif:</span>
+        {% for label, href in chips %}
+          <a href="{{ href }}" class="inline-flex items-center gap-1.5 rounded-full bg-ink md:bg-neutral-100 px-3 py-1 text-xs font-semibold text-white md:text-ink hover:bg-ink-muda md:hover:bg-neutral-200"
+             aria-label="Hapus filter {{ label }}">{{ label }} <span aria-hidden="true">×</span></a>
+        {% endfor %}
+        <a href="{{ clear_url }}" class="text-xs text-ink underline underline-offset-2 hover:text-neutral-500">Hapus semua</a>
+      </div>
+    {% endif %}
+
+    {% if empty %}
+      {{ empty_box("Produk tidak ditemukan", "Tidak ada produk yang cocok dengan semua filter. Coba kurangi filter.", show_clear=true) }}
+    {% else %}
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-6">
+        {% for p in pagination.items %}{{ product_card(p) }}{% endfor %}
+      </div>
+
+      {% if pagination.pages > 1 %}
+      <nav class="flex flex-wrap justify-center items-center gap-2 mt-10" aria-label="Halaman">
+        {% set pill = "inline-flex items-center justify-center min-w-9 h-9 px-3 rounded-full border text-sm" %}
+        {% if pagination.has_prev %}
+          <a href="{{ url_with(page=pagination.prev_num) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100" aria-label="Halaman sebelumnya">‹</a>
+        {% endif %}
+        {% for n in pages %}
+          {% if n is none %}
+            <span class="px-1 text-neutral-400" aria-hidden="true">…</span>
+          {% elif n == pagination.page %}
+            <span class="{{ pill }} border-ink bg-ink text-white" aria-current="page">{{ n }}</span>
+          {% else %}
+            <a href="{{ url_with(page=n) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100">{{ n }}</a>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+          <a href="{{ url_with(page=pagination.next_num) }}" class="{{ pill }} border-neutral-300 hover:bg-neutral-100">Berikutnya ›</a>
+        {% endif %}
+      </nav>
+      {% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block floating %}
+<script src="{{ url_for('static', filename='js/katalog.js') }}" defer></script>
 {% endblock %}

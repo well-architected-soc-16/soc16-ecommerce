@@ -1,0 +1,41 @@
+<!doctype html>
+{# Halaman error (#72, Figma 3.11–3.13). Berdiri sendiri: TIDAK extends base.html dan tanpa query DB,
+   supaya tetap tampil walau database/sesi bermasalah. Hanya teks tetap dari errors.py (tanpa detail teknis). #}
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ code }} · {{ title }} · Pururuna</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="bg-white min-h-screen flex flex-col text-ink font-sans">
+  <header class="border-b border-neutral-200">
+    <div class="max-w-7xl mx-auto px-4 h-[60px] flex items-center">
+      <a href="/" class="font-display font-extrabold text-[30px] leading-none uppercase tracking-[0.3px] text-ink" aria-label="Pururuna, ke beranda">Pururuna</a>
+    </div>
+  </header>
+  <main class="flex-1 flex items-center justify-center px-4 py-16">
+    <div class="w-full max-w-[620px] text-center">
+      <p class="font-display font-extrabold text-[120px] sm:text-[170px] leading-none tracking-[-2px] text-ink" aria-hidden="true">{{ code }}</p>
+      <h1 class="mt-2 font-display font-extrabold text-[32px] sm:text-[40px] leading-[44px] uppercase tracking-[0.4px] text-ink">{{ title }}</h1>
+      <p class="mt-4 text-lg leading-7 text-neutral-600">{{ message }}</p>
+      {% if incident %}
+        <p class="mt-6 inline-flex items-center gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-sm">
+          <span class="text-neutral-600">Kode kejadian:</span>
+          <span class="font-mono font-semibold text-ink select-all">{{ incident }}</span>
+        </p>
+      {% endif %}
+      <div class="mt-8">
+        <a href="/" class="inline-flex items-center justify-center gap-4 rounded-full bg-ink px-7 py-3 font-display font-bold text-base uppercase tracking-[0.8px] text-white hover:bg-ink-muda active:bg-neutral-700">
+          <span>Kembali ke beranda</span>
+          <img src="{{ url_for('static', filename='icons/arrow.svg') }}" alt="" width="32" height="12" class="w-8 h-3" aria-hidden="true">
+        </a>
+      </div>
+    </div>
+  </main>
+  <footer class="border-t border-neutral-200 p-6">
+    <p class="text-center text-xs text-neutral-500">&copy; 2026 Pururuna &middot; Proyek PBL Tim 16</p>
+  </footer>
+</body>
+</html>

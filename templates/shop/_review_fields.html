@@ -1,0 +1,46 @@
+{# Form ulasan (#70, Figma 3.01): dipakai kartu "Tulis ulasan" (detail produk) dan halaman ubah ulasan.
+   Variabel: rf (ReviewForm), rf_action (URL POST), rf_review (Review saat mengubah, none saat menulis). #}
+<form method="post" action="{{ rf_action }}" enctype="multipart/form-data" class="mt-4 space-y-4" novalidate>
+  {{ rf.csrf_token }}
+  <fieldset>
+    <legend class="text-sm font-semibold text-ink mb-1.5">Rating</legend>
+    <div class="rating-input" role="radiogroup" aria-label="Rating 1 sampai 5 bintang">
+      {% for value, label in rf.rating.choices %}
+        <input type="radio" id="rating-{{ value }}" name="{{ rf.rating.name }}" value="{{ value }}" {{ 'checked' if rf.rating.data == value }}>
+        <label for="rating-{{ value }}" title="{{ value }} bintang"><span aria-hidden="true">★</span><span class="sr-only">{{ value }} bintang</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div>
+    <label for="comment" class="block text-sm font-semibold text-ink mb-1.5">Ulasan</label>
+    {{ rf.comment(id="comment", rows=4, maxlength=1000, placeholder="Ceritakan soal ukuran, kenyamanan, dan kualitasnya…",
+                  class="w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-sm text-ink placeholder:text-neutral-400 outline-none focus:border-ink resize-y",
+                  **{"data-hitung": "hitung-ulasan"}) }}
+    <p id="hitung-ulasan" class="mt-1 text-xs text-neutral-500" aria-live="polite">{{ (rf.comment.data or '') | length }} / 1000 karakter</p>
+  </div>
+  {% set existing = rf_review.photos if rf_review else [] %}
+  {% if existing %}
+    <div>
+      <p class="text-sm font-semibold text-ink mb-1.5">Foto saat ini</p>
+      <ul class="flex flex-wrap gap-3">
+        {% for photo in existing %}
+          <li class="flex flex-col items-center gap-1">
+            <img src="{{ url_for('shop.review_photo', filename=photo.filename) }}" alt="Foto ulasan {{ loop.index }}" width="64" height="64" class="w-16 h-16 rounded-lg border border-neutral-200 object-cover">
+            <label class="flex items-center gap-1 text-xs text-red-700 cursor-pointer"><input type="checkbox" name="hapus_foto" value="{{ photo.id }}" class="accent-red-700"> Hapus</label>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if existing | length < 3 %}
+  <div>
+    <label for="photos" class="block text-sm font-semibold text-ink mb-1.5">Foto (opsional, maks {{ 3 - existing | length }} lagi)</label>
+    {{ rf.photos(id="photos", accept="image/jpeg,image/png", class="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-white") }}
+    <p class="mt-1 text-xs text-neutral-500">JPG/PNG, maks 2 MB per foto. Metadata lokasi (EXIF) dibuang otomatis.</p>
+  </div>
+  {% endif %}
+  <button class="w-full h-12 rounded-full bg-ink text-white font-display font-bold text-base uppercase tracking-[0.8px] hover:bg-ink-muda active:bg-neutral-700 cursor-pointer">
+    {{ 'Simpan perubahan' if rf_review else 'Kirim ulasan' }}</button>
+  {% if not rf_review %}<p class="text-xs text-neutral-500">Hanya pembeli dengan pesanan berstatus Selesai yang bisa memberi ulasan, 1 ulasan per produk.</p>{% endif %}
+</form>
+<script src="{{ url_for('static', filename='js/hitung-karakter.js') }}" defer></script>

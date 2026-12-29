@@ -6,7 +6,7 @@
 <div class="max-w-xl mx-auto">
   <a href="{{ url_for('admin.product_list') }}" class="text-sm text-[#111] hover:underline">&larr; Daftar produk</a>
   <h1 class="text-2xl font-bold text-[#111] mt-2 mb-6">{{ title }}</h1>
-  <form method="post" novalidate class="space-y-5 bg-white p-6 rounded-xl border border-neutral-200">
+  <form method="post" enctype="multipart/form-data" novalidate class="space-y-5 bg-white p-6 rounded-xl border border-neutral-200">
     {{ form.hidden_tag() }}
 
     {% for field in [form.name, form.brand_id, form.group_name] %}
@@ -17,6 +17,19 @@
       {{ admin_field(field) }}
     {% endfor %}
     {{ admin_field(form.sizes, rows=3) }}
+    <div>
+      <label for="{{ form.image.id }}" class="block text-sm font-medium text-[#111] mb-1">{{ form.image.label.text }}</label>
+      {% if product and product.image_filename %}
+        <div class="mb-3 flex items-center gap-4">
+          <img src="{{ url_for('shop.product_image', filename=product.image_filename) }}" alt="{{ product.name }}"
+               class="w-24 h-24 rounded-lg border border-neutral-200 object-cover bg-neutral-100">
+          {{ admin_checkbox(form.remove_image) }}
+        </div>
+      {% endif %}
+      {{ form.image(accept=".jpg,.jpeg,.png,image/jpeg,image/png", class="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-full file:border-[1.5px] file:border-[#111] file:bg-white file:px-4 file:py-1.5 file:font-display file:font-bold file:text-xs file:uppercase file:tracking-[0.6px] file:text-[#111] hover:file:bg-neutral-100") }}
+      {% if form.image.description %}<p class="mt-1 text-xs text-neutral-500">{{ form.image.description }}</p>{% endif %}
+      {% for error in form.image.errors %}<p class="mt-1 text-xs text-red-700">{{ error }}</p>{% endfor %}
+    </div>
     {{ admin_field(form.description) }}
 
     {{ admin_checkbox(form.is_limited) }}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{# Tambah / ubah alamat (#64) #}
+{% block title %}{{ 'Ubah alamat' if address else 'Tambah alamat' }}{% endblock %}
+
+{% macro field(f, placeholder="", textarea=false, autocomplete="off") -%}
+<div>
+  {{ f.label(class="block text-sm font-semibold text-ink mb-1.5") }}
+  {% set kelas = "w-full rounded-xl border bg-white px-4 py-3 text-base text-ink placeholder:text-neutral-400 outline-none focus:border-ink "
+                 ~ ("border-red-600 bg-red-50" if f.errors else "border-neutral-300") %}
+  {% set extra = {"aria-invalid": "true", "aria-describedby": f.id ~ "-error"} if f.errors else {} %}
+  {% if textarea %}{{ f(class=kelas ~ " resize-y", rows=3, placeholder=placeholder, maxlength=500, **extra) }}
+  {% else %}{{ f(class=kelas, placeholder=placeholder, autocomplete=autocomplete, **extra) }}{% endif %}
+  {% if f.errors %}
+    <div id="{{ f.id }}-error" class="mt-1.5 space-y-1">
+      {% for err in f.errors %}<p class="text-[13px] text-red-600">{{ err }}</p>{% endfor %}
+    </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+<div class="max-w-xl">
+  <a href="{{ url_for('address.index') }}" class="text-sm text-neutral-600 hover:text-ink">← Alamat saya</a>
+  <h1 class="mt-2 font-display font-extrabold text-4xl uppercase tracking-[0.75px] text-ink">{{ 'Ubah alamat' if address else 'Tambah alamat' }}</h1>
+
+  <form method="post" novalidate class="mt-6 rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-4">
+    {{ form.csrf_token }}
+    {{ field(form.label, "Rumah, Kantor, Kos…") }}
+    <div class="grid sm:grid-cols-2 gap-4">
+      {{ field(form.recipient_name, autocomplete="name") }}
+      {{ field(form.recipient_phone, "0812-3456-7890", autocomplete="tel") }}
+    </div>
+    {{ field(form.address, "Jalan, nomor, kelurahan, kota, kode pos", textarea=true) }}
+    {% if not (address and address.is_default) %}
+      <label class="flex items-center gap-2 text-sm text-ink cursor-pointer">
+        {{ form.is_default(class="w-4 h-4 accent-ink") }} {{ form.is_default.label.text }}
+      </label>
+    {% endif %}
+    <button class="w-full h-[52px] rounded-full bg-ink text-white font-display font-bold text-lg uppercase tracking-[0.9px] hover:bg-ink-muda active:bg-neutral-700 cursor-pointer">Simpan alamat</button>
+  </form>
+</div>
+{% endblock %}

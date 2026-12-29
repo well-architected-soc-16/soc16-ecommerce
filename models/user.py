@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from extensions import db
@@ -35,7 +37,12 @@ class User(db.Model):
         return check_password_hash(self.password_hash, password)
 
     def is_locked(self):
-        return self.locked_until is not None and self.locked_until > now_utc()
+        until = self.locked_until
+        if until is None:
+            return False
+        if until.tzinfo is None:  # SQLite (uji) mengembalikan waktu tanpa zona; nilainya UTC
+            until = until.replace(tzinfo=timezone.utc)
+        return until > now_utc()
 
     @property
     def is_admin(self):

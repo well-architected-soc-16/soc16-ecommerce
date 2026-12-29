@@ -4,12 +4,45 @@ from datetime import timedelta
 import click
 from flask.cli import with_appcontext
 
+from audit import catat
 from extensions import db
 from models import (
-    User, Brand, ProductGroup, Product, ProductColor, ProductSize,
+    AuditLog, User, Brand, ProductGroup, Product, ProductColor, ProductSize,
     Order, OrderItem, Review, color_label, now_utc,
 )
 from utils import buat_slug
+
+
+LOG_RETENTION_DAYS = 90  # tercantum di halaman /kebijakan (#80)
+PURGE_BATCH = 5000
+
+
+@click.command("hapus-log-lama")
+@click.option("--hari", default=LOG_RETENTION_DAYS, show_default=True, type=click.IntRange(min=30),
+              help="Hapus log audit yang lebih tua dari sekian hari (minimal 30).")
+@click.option("--coba", is_flag=True, help="Hanya hitung, tidak menghapus.")
+@with_appcontext
+def purge_audit_log(hari, coba):
+    """Retensi log audit (#80). Jalankan harian lewat cron/systemd timer di srv-web.
+    Dihapus bertahap per 5000 baris supaya tabel tidak terkunci lama."""
+    cutoff = now_utc() - timedelta(days=hari)
+    old = db.select(AuditLog.id).where(AuditLog.created_at < cutoff)
+    total = db.session.scalar(db.select(db.func.count()).select_from(old.subquery())) or 0
+    if coba:
+        click.echo(f"{total} baris log audit lebih tua dari {hari} hari (tidak dihapus, mode --coba).")
+        return
+    deleted = 0
+    while True:
+        ids = db.session.execute(old.order_by(AuditLog.id).limit(PURGE_BATCH)).scalars().all()
+        if not ids:
+            break
+        db.session.execute(db.delete(AuditLog).where(AuditLog.id.in_(ids)))
+        db.session.commit()
+        deleted += len(ids)
+    # Dicatat SETELAH penghapusan supaya catatan ini sendiri tidak ikut terhapus
+    catat("audit_log_purged", email="cli", rows=deleted, older_than_days=hari,
+          cutoff=cutoff.isoformat(timespec="seconds"), via="cli")
+    click.echo(f"{deleted} baris log audit lebih tua dari {hari} hari dihapus.")
 
 
 @click.command("buat-admin")
@@ -32,6 +65,62 @@ def create_admin(email, name, password):
     db.session.add(admin)
     db.session.commit()
     click.echo(f"Admin {email} berhasil dibuat.")
+
+
+@click.command("ganti-password-admin")
+@click.argument("email")
+@click.password_option(prompt="Password baru")
+@with_appcontext
+def change_admin_password(email, password):
+    """Ganti password admin dari server (#74). Web tidak bisa mengganti password/email admin.
+    Sesi admin itu di semua perangkat otomatis keluar (token sesi turunan hash password)."""
+    email = email.strip().lower()
+    user = db.session.execute(db.select(User).filter_by(email=email)).scalar_one_or_none()
+    if user is None or not user.is_admin:
+        raise click.ClickException("Akun admin dengan email itu tidak ditemukan.")
+    if len(password) < 12 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        raise click.ClickException("Password admin minimal 12 karakter, berisi huruf dan angka.")
+    if user.check_password(password):
+        raise click.ClickException("Password baru harus berbeda dari password lama.")
+    user.set_password(password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    db.session.commit()
+    catat("password_changed", email="cli", target_user_id=user.id, target_role="admin", via="cli")
+    click.echo(f"Password admin {email} diganti. Semua sesinya otomatis keluar.")
+
+
+def _set_admin_active(email, active):
+    """Akun admin hanya bisa dinonaktifkan/diaktifkan dari server (#68), bukan dari halaman web."""
+    email = email.strip().lower()
+    user = db.session.execute(db.select(User).filter_by(email=email)).scalar_one_or_none()
+    if user is None or not user.is_admin:
+        raise click.ClickException("Akun admin dengan email itu tidak ditemukan.")
+    if active is False:
+        others = db.session.scalar(
+            db.select(db.func.count(User.id)).where(User.role == "admin", User.is_active.is_(True), User.id != user.id)
+        ) or 0
+        if others == 0:
+            raise click.ClickException("Ini satu-satunya admin aktif. Buat/aktifkan admin lain dulu.")
+    user.is_active = active
+    db.session.commit()
+    catat("user_activated" if active else "user_deactivated", email="cli", target_user_id=user.id, target_role="admin",
+          via="cli")
+    click.echo(f"Admin {email} {'diaktifkan' if active else 'dinonaktifkan'}.")
+
+
+@click.command("nonaktifkan-admin")
+@click.argument("email")
+@with_appcontext
+def deactivate_admin(email):
+    _set_admin_active(email, False)
+
+
+@click.command("aktifkan-admin")
+@click.argument("email")
+@with_appcontext
+def activate_admin(email):
+    _set_admin_active(email, True)
 
 
 # Data contoh untuk development: brand, model (grup varian), produk + warna + stok per ukuran

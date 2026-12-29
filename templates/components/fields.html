@@ -21,7 +21,7 @@
   {{ field.label(class="block text-sm font-semibold text-ink mb-1.5") }}
   <div class="flex items-center gap-2.5 px-3.5 py-[13px] rounded-xl border transition-colors
               {{ 'bg-red-50 border-red-600' if field.errors else 'bg-neutral-50 border-neutral-200 focus-within:border-ink focus-within:bg-white' }}">
-    <img src="{{ url_for('static', filename='icons/' ~ icon ~ '.svg') }}" alt="" width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true">
+    {% if icon %}<img src="{{ url_for('static', filename='icons/' ~ icon ~ '.svg') }}" alt="" width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true">{% endif %}
     {{ field(class="flex-1 min-w-0 bg-transparent outline-none text-base text-ink placeholder:text-neutral-400",
              autocomplete=autocomplete, placeholder=placeholder,
              **({"aria-invalid": "true", "aria-describedby": field.id ~ "-error"} if field.errors else {})) }}

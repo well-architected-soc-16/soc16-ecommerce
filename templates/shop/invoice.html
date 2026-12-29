@@ -1,0 +1,94 @@
+<!doctype html>
+{# Nota pesanan A4 — Figma 3.15 (#75). Berdiri sendiri (tidak extends base.html): tanpa header/footer toko.
+   Saat dicetak, bar tombol (print:hidden) ikut hilang. Semua data dari snapshot orders/order_items. #}
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Nota {{ order.order_number }} · Pururuna</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="nota-halaman bg-neutral-100 print:bg-white text-ink font-sans">
+  <div class="print:hidden max-w-[794px] mx-auto px-4 pt-6 flex flex-wrap items-center justify-between gap-3">
+    <a href="{{ back_url }}" class="text-sm text-neutral-600 hover:text-ink">← Kembali ke pesanan</a>
+    <button type="button" data-cetak
+            class="inline-flex items-center justify-center rounded-full bg-ink px-6 py-2.5 font-display font-bold text-sm uppercase tracking-[0.7px] text-white hover:bg-ink-muda active:bg-neutral-700 cursor-pointer">Cetak / simpan PDF</button>
+  </div>
+
+  <main class="nota-kertas max-w-[794px] mx-auto my-6 print:my-0 bg-white rounded-2xl print:rounded-none border border-neutral-200 print:border-0 p-5 sm:p-14 print:p-0">
+    <header class="flex flex-wrap items-start justify-between gap-6 border-b-2 border-ink pb-6">
+      <div>
+        <p class="font-display font-extrabold text-[36px] leading-none uppercase tracking-[0.3px]">Pururuna</p>
+        {% if store.address %}<p class="mt-2 text-xs text-neutral-600">{{ store.address }}</p>{% endif %}
+        {% if store.phone or store.site %}
+          <p class="text-xs text-neutral-600">{{ store.phone }}{% if store.phone and store.site %} · {% endif %}{{ store.site }}</p>
+        {% endif %}
+      </div>
+      <div class="sm:text-right print:text-right">
+        <h1 class="font-display font-extrabold text-[26px] leading-7 uppercase tracking-[0.4px]">Nota pesanan</h1>
+        <p class="mt-1 font-mono text-sm font-semibold break-all">{{ order.order_number }}</p>
+        <p class="text-xs text-neutral-600">{{ (order.created_at | wib)[:16] }} WIB</p>
+      </div>
+    </header>
+
+    <section class="mt-6 grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-6 text-sm" aria-label="Data pesanan">
+      <div>
+        <h2 class="font-display font-bold text-xs uppercase tracking-[0.6px] text-neutral-500">Kepada</h2>
+        <p class="mt-1 font-semibold break-words">{{ order.recipient_name }}</p>
+        {% if order.user and not order.user.email.endswith('@deleted.invalid') %}{# akun terhapus: email anonim tidak dicetak #}
+          <p class="break-all">{{ order.user.email }}</p>
+        {% endif %}
+        <p>{{ order.recipient_phone }}</p>
+      </div>
+      <div>
+        <h2 class="font-display font-bold text-xs uppercase tracking-[0.6px] text-neutral-500">Dikirim ke</h2>
+        <p class="mt-1 whitespace-pre-line break-words">{{ order.shipping_address }}</p>
+        {% set ship = SHIPPING_METHODS.get(order.courier) %}
+        {% if ship %}<p class="mt-1 text-neutral-600">{{ ship.label }}{% if order.tracking_number %} · <span class="font-mono">{{ order.tracking_number }}</span>{% endif %}</p>{% endif %}
+      </div>
+      <div>
+        <h2 class="font-display font-bold text-xs uppercase tracking-[0.6px] text-neutral-500">Pembayaran</h2>
+        <p class="mt-1 font-semibold">{{ payment_labels.get(payment.method, payment.method) if payment else 'Lunas' }}</p>
+        {% set paid_time = (payment.verified_at if payment and payment.verified_at else order.paid_at) %}
+        {% if paid_time %}<p class="text-neutral-600">Terverifikasi {{ (paid_time | wib)[:16] }}</p>{% endif %}
+      </div>
+    </section>
+
+    <div class="mt-8 overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-ink text-left font-display font-bold text-xs uppercase tracking-[0.6px] text-neutral-500">
+          <th class="py-2 pr-3">Barang</th>
+          <th class="hidden sm:table-cell print:table-cell py-2 px-3">Ukuran</th>
+          <th class="hidden sm:table-cell print:table-cell py-2 px-3 text-right">Harga</th>
+          <th class="py-2 px-3 text-center">Qty</th>
+          <th class="py-2 pl-3 text-right">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in order.items %}
+        <tr class="border-b border-neutral-200 align-top">
+          <td class="py-3 pr-3 min-w-[120px] break-words">{{ item.product_name }}<span class="block text-xs text-neutral-500"><span class="sm:hidden print:hidden">EU {{ item.size }}{% if item.color %} · {% endif %}</span>{{ item.color or "" }}</span></td>
+          <td class="hidden sm:table-cell print:table-cell py-3 px-3 whitespace-nowrap">EU {{ item.size }}</td>
+          <td class="hidden sm:table-cell print:table-cell py-3 px-3 text-right whitespace-nowrap">{{ item.unit_price | rupiah }}</td>
+          <td class="py-3 px-3 text-center">{{ item.quantity }}</td>
+          <td class="py-3 pl-3 text-right whitespace-nowrap">{{ item.subtotal | rupiah }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <dl class="mt-4 ml-auto w-full max-w-[260px] space-y-1.5 text-sm">
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Subtotal</dt><dd>{{ order.subtotal | rupiah }}</dd></div>
+      <div class="flex justify-between gap-4"><dt class="text-neutral-600">Ongkir</dt><dd>{{ order.shipping_cost | rupiah }}</dd></div>
+      <div class="flex items-baseline justify-between gap-4 border-t border-ink pt-2"><dt class="font-semibold">Total</dt><dd class="text-lg font-bold">{{ order.total_amount | rupiah }}</dd></div>
+    </dl>
+
+    <p class="mt-12 border-t border-neutral-200 pt-4 text-center text-xs text-neutral-500">
+      Terima kasih sudah belanja di Pururuna. Nota ini dibuat otomatis dan sah tanpa tanda tangan.</p>
+  </main>
+  <script src="{{ url_for('static', filename='js/cetak.js') }}" defer></script>
+</body>
+</html>

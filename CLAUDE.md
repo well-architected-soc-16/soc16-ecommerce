@@ -15,7 +15,7 @@ Berjalan di **srv-web (DMZ)**, database di **srv-db** (PostgreSQL). Tim lain mem
 ## Stack
 
 Flask 3 (app factory + blueprint), Flask-SQLAlchemy 3 / SQLAlchemy 2 (gaya `db.select`), Flask-Migrate (Alembic),
-Flask-WTF (CSRF), Jinja2, PostgreSQL 16 (driver `psycopg` 3), Gunicorn di belakang Nginx (produksi).
+Flask-WTF (CSRF), Jinja2, PostgreSQL 18.7 (driver `psycopg` 3), Gunicorn di belakang Nginx (produksi).
 Dev: WSL Ubuntu, database `ecommerce`, user `ecom` (bukan superuser).
 
 ## Struktur
@@ -76,7 +76,9 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - **`reviews`**: satu ulasan per user per produk (UNIQUE), `rating` CHECK 1–5, `comment` maks 1000 (validasi form),
   `order_id` SET NULL, `size` snapshot. Hanya pembeli dengan pesanan `completed` (Figma 3.01).
   **`review_photos`**: maks 3 per ulasan (form), `filename` UNIQUE, aturan upload sama dengan bukti bayar. **`wishlist_items`**: UNIQUE (user, produk). Keduanya CASCADE ke user & produk; relasi ORM
-  hanya dari sisi anak. Wishlist sudah jalan (#34); form tulis ulasan belum (detail baru menampilkan ulasan).
+  hanya dari sisi anak. Wishlist sudah jalan (#34). Ulasan (#70): tulis (`POST /produk/<slug>/ulasan`),
+  ubah/hapus milik sendiri (`/ulasan/<id>/ubah|hapus`, id + user_id, lainnya 404), foto disajikan `/ulasan/foto/<nama>`
+  (hanya yang tercatat & produk aktif), file di `REVIEW_UPLOAD_DIR` (default `instance/foto-ulasan`), maks 1600 px, tanpa EXIF.
 - **Migrasi yang menambah CHECK ke tabel lama ditulis manual** (autogenerate tidak mendeteksinya); ubah data lama
   **sebelum** CHECK dibuat.
 
@@ -112,26 +114,96 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 - **Ganti password/email admin hanya lewat CLI server**, bukan form web. Customer boleh ganti password (minta password lama).
 - **Hapus akun = anonimisasi**: email → `deleted-{id}@deleted.invalid`, name → "Akun dihapus", phone/address → NULL,
   password diacak, `is_active=False`, keranjang dihapus. Baris user dan pesanannya tetap ada.
-- **Halaman error** (404/403/500) tidak menampilkan stack trace.
+- **Halaman error** (404/403/500) tidak menampilkan stack trace. `errors.py` (#72): 400 (termasuk CSRF)/403/404/405/500
+  pakai `templates/errors/error.html` (berdiri sendiri, tanpa query DB). 500 = kode kejadian acak, sama di halaman,
+  log `ecommerce.errors` (traceback) dan audit `server_error` (`incident`, `path`, `method`, `error`).
 - **Jangan hardcode rahasia atau data pribadi** (nomor HP, password, key) di kode. Semua lewat `.env`.
 - `TRUST_PROXY=1` hanya kalau berjalan di belakang Nginx (ProxyFix untuk IP asli di audit log).
+- `SESSION_COOKIE_SECURE=1` di server (HTTPS); di laptop tetap `0` supaya login lewat `http://127.0.0.1` masih jalan.
+
+## Pengiriman (#62)
+
+- Kurir & ongkir tetap di `SHIPPING_METHODS` (`models/order.py`): `store` (Kurir Pururuna khusus Batam, gratis, tanpa resi),
+  `sicepat_reg`, `jnt_ez`, `jne_reg`. Ongkir **selalu** diambil server dari tabel ini (bukan dari form). Tanpa API ongkir
+  (srv-web di DMZ tanpa internet). Ubah tarif = ubah dict + `courier` CHECK di migrasi bila kunci bertambah.
+- `orders.courier` (CHECK, NULL = pesanan sebelum #62), `orders.tracking_number` (diisi admin saat Dikirim; wajib untuk
+  ekspedisi, format `TRACKING_PATTERN`). Template memakai global `SHIPPING_METHODS`.
+
+## Kebijakan & retensi log (#80)
+
+- `/kebijakan` (shop_bp, Figma 3.10): Privasi, Keamanan transaksi, Pengembalian, Log aktivitas. Angka (kunci akun,
+  sesi diam, retensi log) diambil dari kode (`MAX_FAILED`, `LOCK_DURATION`, `PERMANENT_SESSION_LIFETIME`,
+  `LOG_RETENTION_DAYS`) supaya halaman tidak bohong bila nilainya diubah. Ubah `POLICY_UPDATED` di `routes/shop.py`
+  setiap isi kebijakan berubah. Tautan di footer & halaman daftar.
+- `flask hapus-log-lama`: hapus `audit_logs` > 90 hari (minimal `--hari 30`), bertahap per 5000 baris, lalu catat
+  `audit_log_purged` (`rows`, `older_than_days`, `cutoff`). File `logs/audit.log` dirotasi per ukuran (5 x 5 MB), bukan per hari.
+- Deploy: jadwalkan harian di srv-web, mis. cron user aplikasi
+  `15 2 * * * cd /srv/pururuna && .venv/bin/flask --app app hapus-log-lama >> logs/retensi.log 2>&1`
+  (versi Docker: `docker compose run --rm web flask --app app hapus-log-lama`).
+
+## Laporan transaksi (#78)
+
+- `/admin/laporan` + `/admin/laporan/export.csv` (`routes/admin_reports.py`, ikut `require_admin`). Penjualan =
+  status paid/shipped/completed, tanggal = `coalesce(paid_at, created_at)` dalam WIB. Pesanan batal hanya dihitung jumlahnya.
+- Rentang: `?rentang=hari-ini|7-hari|30-hari|bulan-ini|bulan-lalu` atau `?dari=YYYY-MM-DD&sampai=...`; input aneh ->
+  bulan ini, dari>sampai ditukar, tanggal akhir maks. hari ini, maks. 366 hari.
+- Grafik batang CSS: tinggi lewat kelas `.bar-h-0..100` di `input.css` (CSP melarang `style=` inline). Per hari bila
+  <= 62 hari, selain itu per bulan.
+- CSV: UTF-8 BOM (Excel), sel teks berawalan `= + - @ TAB CR` diberi `'` (formula injection), `no-store`,
+  audit `report_exported` (`date_from`, `date_to`, `rows`, `format`). Figma menyebut .xlsx -> sengaja CSV (tanpa library).
+
+## Nota pesanan (#75)
+
+- `/pesanan/<n>/nota` (pemilik saja, lainnya 404) dan `/admin/pesanan/<n>/nota`; hanya status paid/shipped/completed
+  (lainnya 404). Satu fungsi `render_invoice()` di `routes/orders.py` untuk keduanya, header `private, no-store`.
+- `templates/shop/invoice.html` berdiri sendiri (tanpa header/footer toko), A4 lewat `@page` di `input.css`; tombol cetak
+  lewat `static/js/cetak.js` (CSP, tanpa onclick). Data dari snapshot `orders`/`order_items`.
+- Kop dari `.env`: `STORE_ADDRESS` (bawaan Jl. Ahmad Yani), `STORE_PHONE`, `STORE_SITE` (kosong = disembunyikan).
+  Email akun terhapus (`@deleted.invalid`) tidak dicetak.
+
+## Profil & sesi (#74)
+
+- `/profil`: customer = Pengaturan (tab pribadi: nama/HP; tab akun: email baca-saja + ganti password; tab Alamat ->
+  buku alamat). Admin = profil baca-saja (Figma 4.09); POST ubah profil/password oleh admin -> 403.
+- Ganti password: password lama salah dihitung seperti login gagal (kunci setelah `MAX_FAILED`). Sesi menyimpan
+  `pwt` = HMAC(SECRET_KEY, password_hash); setelah password diganti, sesi di perangkat lain tidak cocok -> keluar.
+- Sesi permanen dengan `PERMANENT_SESSION_LIFETIME` 30 menit diam (`SESSION_IDLE_MINUTES`), dicek server (cookie
+  bertanda tangan + stempel waktu). Jenis kelamin/tanggal lahir/foto profil di Figma sengaja tidak dibuat.
+
+## Buku alamat (#64)
+
+- Tabel `addresses` (`models/address.py`), route `routes/addresses.py` (`/akun/alamat`): hanya customer, semua query
+  `id` + `user_id` (alamat orang lain 404), maks `MAX_ADDRESSES` = 5, satu alamat utama (UNIQUE parsial
+  `uq_addresses_user_id_default`; baris user dikunci FOR UPDATE saat tambah/jadikan utama).
+- Checkout: `address_id` = id alamat tersimpan atau `new`; data penerima **disalin** ke `orders` (snapshot, tanpa FK),
+  id milik user lain ditolak "Alamat tidak ditemukan". Alamat baru bisa disimpan (`save_address`).
 
 ## Audit log
 
 - Panggil `catat("event_name", user=..., **detail)` untuk aksi penting. Event & key detail bahasa Inggris.
 - Event yang sudah ada: `register`, `register_failed`, `login_success`, `login_failed`, `account_locked`, `logout`,
-  `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`.
+  `access_denied`, `brand_created/updated/deleted`, `product_created/updated/shown/hidden/deleted`,
+  `payment_verified`, `payment_rejected`, `order_cancelled` (`by`: customer/admin), `order_status_changed` /
+  `order_status_rejected` (`status_from`, `status_to`; #58; saat Dikirim + `courier`, `tracking_number` #62).
+  Kelola user (#68): `user_deactivated`, `user_activated`, `user_unlocked`, `user_deleted` (`target_user_id`, `target_role`,
+  tanpa data pribadi korban; `via`: cli bila dari server), `user_action_rejected` (`action`, `reason`: self | target_admin).
+  Retensi (#80): `audit_log_purged` (`rows`, `older_than_days`, `cutoff`, `via`: cli).
+  Laporan (#78): `report_exported` (`date_from`, `date_to`, `rows`, `format`).
+  Profil (#74): `profile_updated` (`fields`), `password_changed` (`via`: cli dari server), `password_change_failed`.
+  Ulasan (#70): `review_created`, `review_updated`, `review_deleted` (`product_id`, `review_id`, `rating`, `photos`).
+- **Akun admin lain** tidak bisa dinonaktifkan/diaktifkan/dihapus dari web (403, least privilege), hanya buka kunci;
+  pakai `flask nonaktifkan-admin <email>` / `flask aktifkan-admin <email>` di server (admin aktif terakhir ditolak).
 - Nilai `reason`: `wrong_password`, `unknown_email`, `account_locked`, `account_inactive`, `email_taken`.
 - Format baris JSON di file log **jangan diubah** tanpa koordinasi dengan tim SOC (dipakai rule Wazuh).
 
 ## Keputusan yang sudah diambil
 
-- Filter & urutan katalog (brand, harga, ukuran, warna, untuk, jenis) **ditunda**; dikerjakan bersama tampilan katalog dari Figma.
+- Filter & urutan katalog (brand, harga, ukuran, warna, untuk, jenis) sudah selesai (`routes/katalog.py`, #36).
 - `product_groups` dibatasi per brand (`brand_id`); varian warna = produk dengan `group_id` sama.
 - Ukuran memakai EU bulat atau .5 (16–50 sejak #32); diurutkan sebagai angka.
 - Warna produk multi (1–3) di `product_colors` (#32); pembatalan pesanan menyimpan `cancelled_at` + `cancel_reason`;
   login berhasil mengisi `users.last_login_at`.
-- Retensi audit log 90 hari (perintah `flask hapus-log-lama`) **belum dibuat**.
+- Retensi audit log 90 hari (`flask hapus-log-lama`) sudah dibuat (#80).
 - Lupa password customer butuh SMTP → **belum dibuat**.
 - Nama penulis ulasan tampil "Nama depan + inisial belakang" (`|nama_singkat`), akun terhapus → "Akun dihapus".
 
@@ -139,10 +211,8 @@ docs/             erd.md + erd.png (skema v3), fitur.md (13 fitur + tambahan + l
 
 - **Teks "Garansi tukar ukuran 3 hari"** (akordeon detail produk, kotak "Belanja aman" beranda) **belum disepakati tim**.
   Tampil sesuai Figma; ubah/hapus kalau kebijakan berbeda.
-- Teks akordeon "Pengiriman & ongkir" ("ongkos kirim ditampilkan saat checkout") baru benar setelah checkout dibuat.
-- Tombol "Lanjut ke checkout" di keranjang masih nonaktif "(segera hadir)" sampai checkout dibuat.
-- Tautan "Panduan ukuran" dan halaman kebijakan masih `#`.
-- Foto produk & foto ulasan belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu.
+- Tautan "Panduan ukuran" dan media sosial di footer masih `#`. Halaman kebijakan (`/kebijakan`) sudah aktif (#80).
+- Foto produk belum disajikan (butuh route penyaji file di luar web root); sementara kotak abu. Foto ulasan sudah (#70).
 
 ## Perintah
 
@@ -153,6 +223,10 @@ flask --app app db upgrade
 flask --app app seed                  # data contoh + ulasan (hanya jika tabel produk kosong)
 flask --app app seed-ulasan           # ulasan contoh untuk DB dev yang sudah berisi (sekali saja)
 flask --app app buat-admin
+flask --app app ganti-password-admin <email> # password admin hanya diganti dari server (#74)
+flask --app app hapus-log-lama [--hari 90] [--coba]  # retensi log audit, jalankan harian (cron) di server (#80)
+flask --app app nonaktifkan-admin <email>   # akun admin hanya diubah dari server (#68)
+flask --app app aktifkan-admin <email>
 ```
 
 Jangan ubah tabel langsung lewat `psql`; semua perubahan skema lewat migrasi.
@@ -204,3 +278,15 @@ Semua aset dari `/static` sendiri supaya CSP ketat (`default-src 'self'`) bisa d
 ## Saat menyelesaikan tugas
 
 Laporkan: daftar file yang berubah, apa yang sudah dicek, dan apa yang perlu diuji developer di PostgreSQL/browser.
+
+## Checkout & bukti bayar (#37)
+- Harga, jumlah, total selalu dihitung ulang server dari keranjang + `products.price`; stok dikurangi dalam satu transaksi dengan `product_sizes` dikunci `FOR UPDATE` (urut id).
+- Pesanan customer dicari dengan `order_number` **dan** `user_id` (pesanan orang lain = 404).
+- File bukti: hanya lewat `payments.save_proof` (cek isi dengan Pillow, simpan ulang tanpa EXIF, nama acak) ke `PAYMENT_UPLOAD_DIR` (default `instance/bukti-bayar`, tidak ikut git). Disajikan hanya lewat route admin `/admin/pembayaran/<id>/bukti`. Jangan pindahkan ke `static/`.
+- Uji yang menulis data memakai SQLite di memori lewat `create_app(test_config)` (lihat `tests/test_checkout.py`), bukan database dev.
+
+## Midtrans Snap Sandbox (#54)
+- Semua panggilan lewat `midtrans_gateway.py` (hanya Sandbox, timeout 15 dtk, error Midtrans hanya ke log). Jangan panggil `midtransclient` langsung dari route.
+- Nominal/item ke Midtrans selalu dari `orders`/`order_items`; status "lunas" hanya dari jawaban server Midtrans + `matches_order` (order_id & nominal). Callback popup Snap di browser tidak dipercaya.
+- CSP longgar HANYA di halaman bayar pesanan Midtrans (`MIDTRANS_CSP` di `routes/checkout.py`), terbatas domain `*.sandbox.midtrans.com`; halaman lain tetap CSP ketat.
+- `MIDTRANS_SERVER_KEY` rahasia: hanya di `.env`. Uji memakai `FakeSnap` (tests/test_midtrans.py), tanpa internet.

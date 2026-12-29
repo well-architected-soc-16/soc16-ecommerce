@@ -18,6 +18,7 @@ Teks yang dilihat pengguna tetap bahasa Indonesia (diterjemahkan di template).
 erDiagram
     users ||--o| carts : "has"
     users ||--o{ orders : "places"
+    users ||--o{ addresses : "saves"
     users ||--o{ audit_logs : "generates"
     users ||--o{ payments : "verifies"
     brands ||--o{ products : "groups"
@@ -115,13 +116,26 @@ erDiagram
         int quantity "> 0"
     }
 
+    addresses {
+        int id PK
+        int user_id FK "CASCADE"
+        string label "mis. Rumah, Kantor"
+        string recipient_name
+        string recipient_phone
+        text address
+        bool is_default "UNIQUE parsial per user"
+        datetime created_at
+    }
+
     orders {
         int id PK
         int user_id FK
         string order_number UK "mis. PRN-7Q4K2M"
         string status "pending_payment | awaiting_verification | paid | shipped | completed | cancelled"
         numeric subtotal "dihitung ulang di server"
-        numeric shipping_cost
+        numeric shipping_cost "dari SHIPPING_METHODS (server)"
+        string courier "NULL | store | sicepat_reg | jnt_ez | jne_reg"
+        string tracking_number "NULL, diisi admin saat dikirim"
         numeric total_amount "dihitung ulang di server"
         string recipient_name
         string recipient_phone
@@ -230,6 +244,8 @@ erDiagram
 | `payments` (#32) | hanya `proof_filename` | + `proof_original_name`, `proof_mime`, `proof_size` | info file untuk admin saat verifikasi |
 | `orders` (#32) | tanpa data batal | + `cancelled_at`, `cancel_reason` | riwayat & kelola pesanan menampilkan alasan batal |
 | `users` (#32) | — | + `last_login_at` | kelola user (4.06) menampilkan login terakhir |
+| Buku alamat (#64) | satu alamat di `users.address` | tabel **`addresses`** (maks 5 per user, satu utama) | checkout tinggal pilih alamat; pesanan tetap menyimpan salinan (snapshot), tanpa FK ke `addresses` |
+| `orders` (#62) | ongkir selalu 0 | + `courier` (CHECK), `tracking_number` | pilih kurir + ongkir tetap di checkout, no. resi saat dikirim |
 
 ---
 

@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 from audit import catat
 from extensions import db
 from models import Cart, CartItem, Product, ProductSize, now_utc
-from utils import safe_next
+from utils import local_url, redirect_local
 
 cart_bp = Blueprint("cart", __name__)
 
@@ -89,16 +89,15 @@ def _own_item(item_id):
 
 @cart_bp.route("/keranjang/tambah", methods=["POST"])
 def add():
-    back = safe_next(request.form.get("next"))
-    denied = _require_customer(back or url_for("cart.index"))
+    next_url = request.form.get("next")
+    denied = _require_customer(local_url(next_url) or url_for("cart.index"))
     if denied:
         return denied
-    fallback = back or url_for("shop.catalog")
 
     raw_size = (request.form.get("product_size_id") or "").strip()
     if not raw_size:
         flash("Pilih ukuran dulu.", "error")
-        return redirect(fallback)
+        return redirect_local(next_url, url_for("shop.catalog"))
     if not raw_size.isdigit() or len(raw_size) > 9:
         abort(400)
 
@@ -110,18 +109,18 @@ def add():
         .options(selectinload(ProductSize.product))
     )
     product = size.product
-    back = back or url_for("shop.detail", slug=product.slug)
+    detail_url = url_for("shop.detail", slug=product.slug)
 
     quantity = _parse_quantity(request.form.get("quantity"))
     if quantity is None:
         flash("Jumlah tidak valid. Isi angka mulai dari 1.", "error")
-        return redirect(back)
+        return redirect_local(next_url, detail_url)
     if size.stock <= 0:
         flash(f"Stok ukuran EU {size.size} habis.", "error")
-        return redirect(back)
+        return redirect_local(next_url, detail_url)
     if quantity > size.stock:
         flash(f"Jumlah melebihi stok (tersisa {size.stock}).", "error")
-        return redirect(back)
+        return redirect_local(next_url, detail_url)
 
     cart = _get_or_create_cart()
     item = db.session.execute(
@@ -155,7 +154,7 @@ def add():
     if capped:
         flash(f"Jumlah disesuaikan dengan stok (tersisa {size.stock}).", "error")
     flash(f"'{product.name}' masuk ke keranjang.", "success")
-    return redirect(back)
+    return redirect_local(next_url, detail_url)
 
 
 @cart_bp.route("/keranjang")
